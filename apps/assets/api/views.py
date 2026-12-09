@@ -54,6 +54,22 @@ class ManufacturerViewSet(_TenantViewSet):
         return Manufacturer.objects.order_by("name")
 
 
+class EquipmentControlViewSet(TenantAPIMixin, viewsets.ReadOnlyModelViewSet):
+    permission_classes = [HasCapability]
+    read_capability = "assets.view"
+    serializer_class = EquipmentControlSerializer
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        queryset = EquipmentControl.objects.select_related("equipment").order_by("-performed_on", "-pk")
+        equipment_id = self.request.query_params.get("equipment")
+        if equipment_id:
+            if not equipment_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(equipment_id=int(equipment_id))
+        return queryset
+
+
 class EquipmentViewSet(_TenantViewSet):
     serializer_class = EquipmentSerializer
 
