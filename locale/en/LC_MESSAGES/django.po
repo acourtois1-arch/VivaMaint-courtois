@@ -10003,3 +10003,15 @@ msgstr "No barcode registered."
 
 msgid "Associer ce code"
 msgstr "Link this barcode"
+
+msgid "Joignez le rapport de controle PDF dans l'onglet Documents de la fiche equipement."
+msgstr "Attach the PDF inspection report in the equipment Documents tab."
+
+msgid "Les rapports PDF sont a joindre dans l'onglet Documents de l'equipement."
+msgstr "Attach PDF reports in the equipment Documents tab."
+
+msgid "code-barres d'article"
+msgstr "item barcode"
+
+msgid "codes-barres d'articles"
+msgstr "item barcodes"
