@@ -63,6 +63,7 @@ class EquipmentForm(forms.ModelForm):
         fields = [
             "code", "designation", "family", "location", "parent", "status", "criticality",
             "manufacturer", "brand", "model", "serial_number", "commissioning_date",
+            "asset_kind", "registration_plate", "vin", "first_registration",
             "responsible", "required_hours_per_day", "operating_days_per_week", "photo", "notes",
         ]
         widgets = {
