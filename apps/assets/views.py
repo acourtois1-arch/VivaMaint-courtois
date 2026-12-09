@@ -33,6 +33,7 @@ from .forms import (
     AttachmentForm,
     EquipmentFamilyForm,
     EquipmentForm,
+    EquipmentControlForm,
     LocationForm,
     ManufacturerForm,
     MeterForm,
