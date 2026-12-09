@@ -90,6 +90,9 @@ class EquipmentForm(forms.ModelForm):
         self.fields["operating_days_per_week"].required = False
         self.fields["asset_kind"].required = False
 
+    def clean_asset_kind(self):
+        return self.cleaned_data.get("asset_kind") or self.instance.asset_kind or Equipment.AssetKind.GENERAL
+
     def clean_operating_days_per_week(self):
         """Champ facultatif à la saisie : à défaut, la valeur actuelle de l'équipement (6 jours pour un nouveau)."""
         value = self.cleaned_data.get("operating_days_per_week")
