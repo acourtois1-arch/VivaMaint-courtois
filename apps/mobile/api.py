@@ -5,6 +5,7 @@ si le meme operation_id est renvoye. La DB et les mutations sont atomiques.
 """
 import hashlib
 import json
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -55,7 +56,7 @@ class MeterPayload(serializers.Serializer):
 class StockIssuePayload(serializers.Serializer):
     item_id = serializers.IntegerField(min_value=1)
     warehouse_id = serializers.IntegerField(min_value=1)
-    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value="0.001")
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
     reason = serializers.CharField(max_length=255, allow_blank=False)
     equipment_id = serializers.IntegerField(min_value=1, required=False)
 
@@ -63,7 +64,7 @@ class StockIssuePayload(serializers.Serializer):
 class StockReceivePayload(serializers.Serializer):
     item_id = serializers.IntegerField(min_value=1)
     warehouse_id = serializers.IntegerField(min_value=1)
-    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value="0.001")
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
     unit_cost = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=0)
     document = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
