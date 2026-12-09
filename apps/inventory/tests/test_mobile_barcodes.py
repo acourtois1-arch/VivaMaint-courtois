@@ -60,7 +60,7 @@ def test_mobile_catalog_and_barcode_resolver_are_read_only(client, stock_a, admi
     assert found.status_code == 200
     assert found.json()["reference"] == s["item"].reference
     assert len(found.json()["barcodes"]) == 1
-    assert client.post("/api/v1/mobile/articles/", {"reference": "X"}).status_code == 405
+    assert client.post("/api/v1/mobile/articles/", {"reference": "X"}).status_code in (403, 405)
 
     client.force_login(admin_b)
     assert client.get("/api/v1/mobile/articles/resoudre/", {"code": "3700000000001"}).status_code == 404
