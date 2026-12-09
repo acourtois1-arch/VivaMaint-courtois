@@ -114,3 +114,22 @@ def test_missing_capability_is_refused(client, stock_a, technician_a):
                     "quantity": "1", "reason": "Test"},
     }
     assert client.post(ENDPOINT, data, content_type="application/json").status_code == 403
+
+
+@pytest.mark.django_db
+def test_mobile_login_reuses_accounts_and_revokes_token(client, admin_a):
+    from conftest import PASSWORD
+
+    bad = client.post("/api/v1/mobile/login/", {"username": "admin_a", "password": "invalide"},
+                      content_type="application/json")
+    assert bad.status_code == 400
+    good = client.post("/api/v1/mobile/login/", {"username": "admin_a", "password": PASSWORD},
+                       content_type="application/json")
+    assert good.status_code == 200, good.content
+    token = good.json()["token"]
+    response = client.get("/api/v1/equipements/", HTTP_AUTHORIZATION=f"Token {token}")
+    assert response.status_code == 200
+    logout = client.post("/api/v1/mobile/logout/", {}, content_type="application/json",
+                         HTTP_AUTHORIZATION=f"Token {token}")
+    assert logout.status_code == 200
+    assert client.get("/api/v1/equipements/", HTTP_AUTHORIZATION=f"Token {token}").status_code == 401
