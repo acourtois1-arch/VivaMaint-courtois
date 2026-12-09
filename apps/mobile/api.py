@@ -15,9 +15,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.assets.models import Equipment, Meter
+from apps.assets.models import Equipment, EquipmentControl, Meter
 from apps.assets.services import record_reading
 from apps.core.api import TenantAPIMixin
+from apps.core.models import AuditLog
+from apps.core.services import log_action
 from apps.inventory.models import Item, Warehouse
 from apps.inventory import services as stock_services
 from apps.workorders import services as work_services
@@ -27,6 +29,7 @@ from .models import MobileOperation
 
 COMMAND_CAPABILITIES = {
     "request.create": "requests.create",
+    "control.record": "assets.manage",
     "meter.record": "meters.record",
     "stock.issue": "stock.move",
     "stock.receive": "stock.move",
@@ -44,6 +47,17 @@ class WorkRequestPayload(serializers.Serializer):
     description = serializers.CharField(allow_blank=False, max_length=5000)
     priority = serializers.ChoiceField(choices=Priority.choices, default=Priority.NORMAL)
     production_stopped = serializers.BooleanField(default=False)
+
+
+class ControlPayload(serializers.Serializer):
+    equipment_id = serializers.IntegerField(min_value=1)
+    kind = serializers.ChoiceField(choices=EquipmentControl.Kind.choices)
+    performed_on = serializers.DateField()
+    next_due_on = serializers.DateField(required=False, allow_null=True)
+    result = serializers.ChoiceField(choices=EquipmentControl.Result.choices)
+    inspector = serializers.CharField(max_length=160, required=False, allow_blank=True, default="")
+    report_reference = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class MeterPayload(serializers.Serializer):
@@ -72,6 +86,7 @@ class StockReceivePayload(serializers.Serializer):
 
 PAYLOAD_SERIALIZERS = {
     "request.create": WorkRequestPayload,
+    "control.record": ControlPayload,
     "meter.record": MeterPayload,
     "stock.issue": StockIssuePayload,
     "stock.receive": StockReceivePayload,
@@ -86,6 +101,24 @@ def _execute(kind, payload, user):
             priority=payload["priority"], production_stopped=payload["production_stopped"],
         )
         return {"object": "request", "id": obj.pk, "number": obj.number}
+
+    if kind == "control.record":
+        equipment = get_object_or_404(Equipment, pk=payload["equipment_id"])
+        control = EquipmentControl(
+            equipment=equipment,
+            kind=payload["kind"],
+            performed_on=payload["performed_on"],
+            next_due_on=payload.get("next_due_on"),
+            result=payload["result"],
+            inspector=payload["inspector"],
+            report_reference=payload["report_reference"],
+            notes=payload["notes"],
+            created_by=user,
+        )
+        control.full_clean()
+        control.save()
+        log_action(AuditLog.Action.CREATE, user=user, obj=control)
+        return {"object": "equipment_control", "id": control.pk, "equipment_id": equipment.pk}
 
     if kind == "meter.record":
         meter = get_object_or_404(Meter, pk=payload["meter_id"])
