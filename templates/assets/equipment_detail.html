@@ -57,6 +57,10 @@
         <div><div class="k">{% translate "Fabricant" %}</div><div class="v">{{ equipment.manufacturer|default:"—" }}</div></div>
         <div><div class="k">{% translate "Marque · modèle" %}</div><div class="v">{{ equipment.brand|default:"—" }}{% if equipment.model %} · {{ equipment.model }}{% endif %}</div></div>
         <div><div class="k">{% translate "N° de série" %}</div><div class="v mono">{{ equipment.serial_number|default:"—" }}</div></div>
+        <div><div class="k">{% translate "Type de materiel" %}</div><div class="v">{{ equipment.get_asset_kind_display }}</div></div>
+        {% if equipment.registration_plate %}<div><div class="k">{% translate "Immatriculation" %}</div><div class="v mono">{{ equipment.registration_plate }}</div></div>{% endif %}
+        {% if equipment.vin %}<div><div class="k">{% translate "VIN / chassis" %}</div><div class="v mono">{{ equipment.vin }}</div></div>{% endif %}
+        {% if equipment.first_registration %}<div><div class="k">{% translate "Premiere mise en circulation" %}</div><div class="v mono">{{ equipment.first_registration|date:"d/m/Y" }}</div></div>{% endif %}
         <div><div class="k">{% translate "Mise en service" %}</div><div class="v mono">{{ equipment.commissioning_date|date:"d/m/Y"|default:"—" }}</div></div>
         <div><div class="k">{% translate "Responsable" %}</div><div class="v">{{ equipment.responsible|default:"—" }}</div></div>
         <div><div class="k">{% translate "Localisation" %}</div><div class="v">{{ location_path }}</div></div>
