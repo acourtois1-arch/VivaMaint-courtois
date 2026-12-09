@@ -10,6 +10,7 @@ from ..models import Equipment, EquipmentControl, EquipmentFamily, Location, Man
 from .serializers import (
     EquipmentFamilySerializer,
     EquipmentSerializer,
+    EquipmentControlSerializer,
     LocationSerializer,
     ManufacturerSerializer,
 )
