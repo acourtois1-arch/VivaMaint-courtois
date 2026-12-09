@@ -41,6 +41,7 @@ from .forms import (
 )
 from .models import (
     Equipment,
+    EquipmentControl,
     EquipmentFamily,
     Location,
     Manufacturer,
