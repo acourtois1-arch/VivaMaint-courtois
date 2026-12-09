@@ -97,6 +97,17 @@ class EquipmentForm(forms.ModelForm):
         return _ensure_unique(self, "code", code, code__iexact=code)
 
 
+class EquipmentControlForm(forms.ModelForm):
+    class Meta:
+        model = EquipmentControl
+        fields = ["kind", "performed_on", "next_due_on", "result", "inspector", "report_reference", "notes"]
+        widgets = {
+            "performed_on": DateInput(),
+            "next_due_on": DateInput(),
+            "notes": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
 class MeterForm(forms.ModelForm):
     class Meta:
         model = Meter
