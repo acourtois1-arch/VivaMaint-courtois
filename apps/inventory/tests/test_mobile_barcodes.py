@@ -5,6 +5,7 @@ from django.urls import reverse
 from apps.core.tenancy import tenant_context
 from apps.inventory.forms import ItemBarcodeForm, ItemReferenceField
 from apps.inventory.models import Item, ItemBarcode
+from .test_inventory import stock_a
 
 
 @pytest.mark.django_db
