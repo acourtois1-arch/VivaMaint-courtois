@@ -66,6 +66,16 @@ class MeterSerializer(serializers.ModelSerializer):
         read_only_fields = ["current_value", "last_reading_at"]
 
 
+class EquipmentControlSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EquipmentControl
+        fields = [
+            "id", "equipment", "kind", "performed_on", "next_due_on", "result",
+            "inspector", "report_reference", "notes", "created_at", "updated_at",
+        ]
+        read_only_fields = fields
+
+
 class EquipmentSerializer(_CleanOnValidateMixin, serializers.ModelSerializer):
     family = TenantRelatedField(EquipmentFamily)
     location = TenantRelatedField(Location)
