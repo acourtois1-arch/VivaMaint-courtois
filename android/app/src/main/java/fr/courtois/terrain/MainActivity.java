@@ -74,6 +74,8 @@ public class MainActivity extends AppCompatActivity {
     }
     private void showHome(){
         page("Courtois Terrain");
+        label("Serveur HTTPS : "+ApiClient.getBase(this));
+        button("Parametres du serveur HTTPS",this::serverSettings);
         if(SecureToken.read(this).isEmpty()){
             label("Connexion initiale obligatoire. Les fiches deja telechargees restent accessibles hors reseau, mais les envois necessitent une connexion.");
             button("Se connecter",this::login);
@@ -90,6 +92,36 @@ public class MainActivity extends AppCompatActivity {
         button("Operations en attente",this::queue);
         if(!SecureToken.read(this).isEmpty())button("Se deconnecter",this::logout);
     }
+    private void serverSettings(){
+        EditText url = new EditText(this);
+        url.setSingleLine(true);
+        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        url.setText(ApiClient.getBase(this));
+        new AlertDialog.Builder(this).setTitle("Serveur VivaMaint HTTPS")
+                .setMessage("Adresse du serveur, par exemple https://gmao.exemple.fr ou https://serveur.exemple.fr:8443. Le certificat HTTPS doit etre valide.")
+                .setView(url)
+                .setPositiveButton("Enregistrer",(d,w)->{
+                    try {
+                        String newBase=ApiClient.normalizeBase(url.getText().toString());
+                        String oldBase=ApiClient.getBase(this);
+                        if(newBase.equals(oldBase)){message("Adresse deja configuree.");return;}
+                        if(db.count("pending")>0){
+                            message("Synchronisez les operations en attente avant de changer de serveur.");
+                            return;
+                        }
+                        if(!SecureToken.read(this).isEmpty()){
+                            message("Deconnectez-vous avant de changer de serveur.");
+                            return;
+                        }
+                        db.clearCache();
+                        ApiClient.setBase(this,newBase);
+                        getSharedPreferences("terrain",MODE_PRIVATE).edit().remove("last_sync").apply();
+                        showHome();
+                    }catch(Exception error){message("Adresse invalide : "+error.getMessage());}
+                })
+                .setNegativeButton("Annuler",null).show();
+    }
+
     private void login(){
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(22,0,22,0);
         EditText username=field(form,"Identifiant VivaMaint",false);
