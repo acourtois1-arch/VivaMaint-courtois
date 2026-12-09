@@ -1,0 +1,9 @@
+# Utiliser en plus de docker-compose.yml pour isoler une instance de recette.
+# docker compose -p vivamaint-courtois-test -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+services:
+  web:
+    image: vivamaint-courtois-staging:latest
+    ports:
+      - "127.0.0.1:18081:8000"
+  scheduler:
+    image: vivamaint-courtois-staging:latest
