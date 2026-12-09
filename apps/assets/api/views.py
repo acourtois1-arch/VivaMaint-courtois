@@ -6,7 +6,7 @@ from apps.core.models import AuditLog
 from apps.core.services import log_action
 
 from .. import selectors
-from ..models import Equipment, EquipmentFamily, Location, Manufacturer
+from ..models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer
 from .serializers import (
     EquipmentFamilySerializer,
     EquipmentSerializer,
