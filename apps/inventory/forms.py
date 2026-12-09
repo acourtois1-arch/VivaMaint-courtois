@@ -72,7 +72,10 @@ class ItemForm(forms.ModelForm):
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
             raise forms.ValidationError(_("Cette référence existe déjà."))
-        if ItemBarcode.objects.filter(value__iexact=reference).exclude(item=self.instance).exists():
+        barcode_conflicts = ItemBarcode.objects.filter(value__iexact=reference)
+        if self.instance.pk:
+            barcode_conflicts = barcode_conflicts.exclude(item_id=self.instance.pk)
+        if barcode_conflicts.exists():
             raise forms.ValidationError(_("Cette référence est déjà utilisée comme code-barres."))
         return reference
 
