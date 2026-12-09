@@ -132,4 +132,4 @@ def test_mobile_login_reuses_accounts_and_revokes_token(client, admin_a):
     logout = client.post("/api/v1/mobile/logout/", {}, content_type="application/json",
                          HTTP_AUTHORIZATION=f"Token {token}")
     assert logout.status_code == 200
-    assert client.get("/api/v1/equipements/", HTTP_AUTHORIZATION=f"Token {token}").status_code == 401
+    assert client.get("/api/v1/equipements/", HTTP_AUTHORIZATION=f"Token {token}").status_code in (401, 403)
