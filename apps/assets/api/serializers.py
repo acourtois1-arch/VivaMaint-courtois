@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext
 from rest_framework import serializers
 
-from ..models import Equipment, EquipmentFamily, Location, Manufacturer, Meter
+from ..models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer, Meter
 
 
 class TenantRelatedField(serializers.PrimaryKeyRelatedField):
