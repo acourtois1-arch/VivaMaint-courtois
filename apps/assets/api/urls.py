@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     EquipmentFamilyViewSet,
     EquipmentViewSet,
+    EquipmentControlViewSet,
     LocationViewSet,
     ManufacturerViewSet,
 )
