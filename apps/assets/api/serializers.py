@@ -93,6 +93,7 @@ class EquipmentSerializer(_CleanOnValidateMixin, serializers.ModelSerializer):
             "id", "code", "designation", "family", "location", "parent", "status", "status_label",
             "criticality", "manufacturer", "brand", "model", "serial_number", "commissioning_date",
             "required_hours_per_day", "notes", "meters",
+            "asset_kind", "registration_plate", "vin", "first_registration", "qr_token", "updated_at",
         ]
 
     def validate_code(self, value):
