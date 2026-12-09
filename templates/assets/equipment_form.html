@@ -26,6 +26,13 @@
           <div class="col-md-4">{% include "partials/_field.html" with field=form.serial_number %}</div>
           <div class="col-md-4">{% include "partials/_field.html" with field=form.commissioning_date %}</div>
         </div>
+        <div class="form-section mt-2">{% translate "Parc roulant, engins et nacelles" %}</div>
+        <div class="row">
+          <div class="col-md-6">{% include "partials/_field.html" with field=form.asset_kind %}</div>
+          <div class="col-md-6">{% include "partials/_field.html" with field=form.registration_plate %}</div>
+          <div class="col-md-6">{% include "partials/_field.html" with field=form.vin %}</div>
+          <div class="col-md-6">{% include "partials/_field.html" with field=form.first_registration %}</div>
+        </div>
       </section>
     </div>
     <div class="col-xl-4">
