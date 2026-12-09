@@ -88,6 +88,7 @@ class EquipmentForm(forms.ModelForm):
         self.fields["responsible"].queryset = User.objects.filter(tenant=get_current_tenant(), is_active=True)
         self.fields["code"].widget.attrs.update({"autocomplete": "off", "style": "text-transform: uppercase"})
         self.fields["operating_days_per_week"].required = False
+        self.fields["asset_kind"].required = False
 
     def clean_operating_days_per_week(self):
         """Champ facultatif à la saisie : à défaut, la valeur actuelle de l'équipement (6 jours pour un nouveau)."""
