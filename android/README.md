@@ -1,0 +1,60 @@
+# Courtois Terrain - Android (beta)
+
+Application Android privee de terrain pour VivaMaint Courtois. Le code Android est dans `android/`. Le backend reste Django dans le meme fork.
+
+## Etat actuel
+
+- Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
+- Telechargement en cache SQLite des fiches equipements, compteurs, articles, codes-barres et stocks du magasin.
+- Lecture des QR codes materiel et codes-barres articles a l'aide de ZXing, sans connexion si le catalogue a deja ete synchronise.
+- Saisies hors ligne: demande de panne, releves heures/km, controle CT/VGP, mouvements d'entree et sortie magasin.
+- File d'attente SQLite persistante: chaque commande conserve son `operation_id` UUID jusqu'a confirmation serveur.
+- Synchronisation via WorkManager, HTTPS, avec controle des permissions par VivaMaint, et rejets non destructifs des commandes en erreur.
+
+## Limites de cette beta
+
+- Cette version n'envoie pas de pieces jointes, photos ou PDF et ne telecharge pas encore les documents en cache.
+- Les modifications completes du materiel, les ordres de travail, inventaires et la gestion fine des controles restent a developper.
+- Le serveur utilise un jeton DRF commun par utilisateur; sa revocation affecte tous ses appareils.
+- L'interface ne chiffre pas la base SQLite locale; ne pas mettre d'informations sensibles sur un telephone non gere avant le durcissement.
+- Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations.
+- Le paquet produit par GitHub Actions est un **debug APK de test** et non un APK final de production signe par une cle privee durable.
+
+## Compilation
+
+GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.1.0-beta-debug`.
+
+En local (SDK Android 35, JDK 17, Gradle 8.9) :
+
+```bash
+gradle -p android assembleDebug
+```
+
+Le fichier attendu est `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Deploiement serveur (staging uniquement)
+
+Apres sauvegarde de la base, sur un environnement de test utilisant le fork:
+
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --noinput
+pytest -q
+```
+
+Verifier les routes `/api/v1/mobile/login/`, `/api/v1/mobile/operations/`,
+`/api/v1/mobile/articles/`, `/api/v1/controles/`. Ne pas exposer les URL de photos/documents autrement que via les vues autorisees.
+
+## Synchronisation
+
+La lecture renvoie toujours des donnees appartenant a l'entreprise courante. Les operations passent par les services Django existants:
+
+- `request.create`: `requests.create`
+- `meter.record`: `meters.record`
+- `control.record`: `assets.manage`
+- `stock.issue`, `stock.receive`: `stock.move`
+
+Les commandes sont atomiques. Si la meme commande est renvoyee avec le meme UUID et la meme empreinte, le serveur retourne la reponse deja enregistree. Les refus 400/403/404/409 restent dans la file pour diagnostic. Le telephone affiche l'etat sans effacer les operations en attente.
+
+Le stock cote mobile est une photographie de la derniere synchronisation. Les sorties sont **toujours revalidees** sur le serveur pour eviter le stock negatif. Une sortie peut etre refusee si du stock a ete consomme entre-temps.
