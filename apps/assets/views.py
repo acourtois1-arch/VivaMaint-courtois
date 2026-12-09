@@ -157,6 +157,7 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
             "location_path": equipment.location.full_path,
             "children": equipment.children.select_related("location").order_by("code"),
             "meters": equipment.meters.all(),
+            "controls": equipment.controls.select_related("created_by").order_by("-performed_on", "-pk"),
             "attachment_count": Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).count(),
             "statuses": Equipment.Status.choices,
         })
