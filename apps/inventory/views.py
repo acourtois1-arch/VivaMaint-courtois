@@ -39,6 +39,7 @@ from .forms import (
     EquipmentPartForm,
     FamilyForm,
     ItemForm,
+    ItemBarcodeForm,
     ItemSupplierForm,
     OrderReceiptForm,
     PartRequestForm,
@@ -53,6 +54,7 @@ from .forms import (
 from .models import (
     EquipmentPart,
     Item,
+    ItemBarcode,
     ItemSupplier,
     PartFamily,
     PurchaseRequest,
@@ -205,6 +207,8 @@ class ItemDetailView(CapabilityRequiredMixin, DetailView):
             "consumption": selectors.consumption(item),
             "suppliers": item.suppliers.select_related("supplier"),
             "supplier_form": ItemSupplierForm(item=item),
+            "barcodes": item.barcodes.order_by("value"),
+            "barcode_form": ItemBarcodeForm(),
             "bin_form": BinForm(),
             "used_on": item.equipment_links.select_related("equipment").order_by("equipment__code"),
             "movement_kinds": [(key, label) for key, (_form, label) in MOVEMENT_FORMS.items()],
@@ -217,6 +221,39 @@ class ItemDetailView(CapabilityRequiredMixin, DetailView):
             "suppliers": [str(m.supplier or "—") for m in chronological],
         }
         return context
+
+
+@login_required
+@require_POST
+def item_barcode_add(request, pk):
+    _tenant_user(request)
+    require_capability(request.user, "inventory.manage")
+    item = get_object_or_404(Item, pk=pk)
+    form = ItemBarcodeForm(request.POST)
+    if form.is_valid():
+        barcode = form.save(commit=False)
+        barcode.item = item
+        barcode.created_by = request.user
+        barcode.full_clean()
+        barcode.save()
+        log_action(AuditLog.Action.CREATE, request=request, obj=barcode)
+        messages.success(request, _("Code-barres ajoute."))
+    else:
+        _errors(request, form)
+    return redirect(item)
+
+
+@login_required
+@require_POST
+def item_barcode_delete(request, pk, barcode_pk):
+    _tenant_user(request)
+    require_capability(request.user, "inventory.manage")
+    item = get_object_or_404(Item, pk=pk)
+    barcode = get_object_or_404(ItemBarcode, pk=barcode_pk, item=item)
+    log_action(AuditLog.Action.DELETE, request=request, obj=barcode)
+    barcode.delete()
+    messages.success(request, _("Code-barres retire."))
+    return redirect(item)
 
 
 def _item_file(request, pk, field):
