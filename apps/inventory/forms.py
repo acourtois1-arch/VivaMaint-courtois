@@ -8,7 +8,7 @@ from apps.assets.models import Equipment, Manufacturer
 from apps.workorders.forms import EquipmentChoiceField
 from apps.workorders.models import WorkOrder
 
-from .models import Item, ItemSupplier, PartFamily, PurchaseRequest, Supplier, Warehouse
+from .models import Item, ItemBarcode, ItemSupplier, PartFamily, PurchaseRequest, Supplier, Warehouse
 
 MIN_QTY = Decimal("0.001")
 
@@ -32,6 +32,12 @@ class ItemReferenceField(forms.CharField):
         if self.active_only:
             items = items.filter(is_active=True)
         item = items.first()
+        if item is None:
+            codes = ItemBarcode.objects.filter(value=reference).select_related("item")
+            if self.active_only:
+                codes = codes.filter(item__is_active=True)
+            match = codes.first()
+            item = match.item if match is not None else None
         if item is None:
             raise forms.ValidationError(_("Article « %(r)s » introuvable.") % {"r": reference})
         return item
@@ -67,6 +73,23 @@ class ItemForm(forms.ModelForm):
         if duplicates.exists():
             raise forms.ValidationError(_("Cette référence existe déjà."))
         return reference
+
+
+class ItemBarcodeForm(forms.ModelForm):
+    class Meta:
+        model = ItemBarcode
+        fields = ["value", "label"]
+        widgets = {
+            "value": forms.TextInput(attrs={"autocomplete": "off", "placeholder": _("Scanner ou saisir un code-barres")}),
+        }
+
+    def clean_value(self):
+        value = self.cleaned_data["value"].strip()
+        if not value:
+            raise forms.ValidationError(_("Saisissez un code-barres."))
+        if ItemBarcode.objects.filter(value=value).exists():
+            raise forms.ValidationError(_("Ce code-barres est deja associe a un article."))
+        return value
 
 
 class _CodeForm(forms.ModelForm):
@@ -286,6 +309,12 @@ def find_item(reference, active_only=True):
     if active_only:
         items = items.filter(is_active=True)
     item = items.first()
+    if item is None:
+        codes = ItemBarcode.objects.filter(value=reference).select_related("item")
+        if active_only:
+            codes = codes.filter(item__is_active=True)
+        match = codes.first()
+        item = match.item if match is not None else None
     if item is None:
         raise forms.ValidationError(_("Article « %(r)s » introuvable.") % {"r": reference})
     return item
