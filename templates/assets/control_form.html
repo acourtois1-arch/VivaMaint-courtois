@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Controle reglementaire" %} - {{ equipment.code }}{% endblock %}
+{% block content %}
+<div class="breadcrumb-em">
+  <a href="{% url 'assets:equipment_detail' equipment.pk %}">{{ equipment.code }}</a>
+  &rsaquo; {% translate "Controle reglementaire" %}
+</div>
+<div class="page-head"><h1>{% translate "Controle CT / VGP" %} - {{ equipment.designation }}</h1></div>
+<form method="post" class="card-em" style="max-width:860px" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="row">
+    <div class="col-md-6">{% include "partials/_field.html" with field=form.kind %}</div>
+    <div class="col-md-6">{% include "partials/_field.html" with field=form.result %}</div>
+    <div class="col-md-6">{% include "partials/_field.html" with field=form.performed_on %}</div>
+    <div class="col-md-6">{% include "partials/_field.html" with field=form.next_due_on %}</div>
+    <div class="col-md-6">{% include "partials/_field.html" with field=form.inspector %}</div>
+    <div class="col-md-6">{% include "partials/_field.html" with field=form.report_reference %}</div>
+    <div class="col-12">{% include "partials/_field.html" with field=form.notes %}</div>
+  </div>
+  <p class="small muted">{% translate "Joignez le rapport de controle PDF dans l'onglet Documents de la fiche equipement." %}</p>
+  <div class="form-actions">
+    <a class="btn btn-outline-secondary" href="{% url 'assets:equipment_detail' equipment.pk %}">{% translate "Annuler" %}</a>
+    <button class="btn btn-primary" type="submit">{% translate "Enregistrer" %}</button>
+  </div>
+</form>
+{% endblock %}

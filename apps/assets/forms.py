@@ -14,7 +14,7 @@ from apps.accounts.models import User
 from apps.core.models import Attachment
 from apps.core.tenancy import get_current_tenant
 
-from .models import Equipment, EquipmentFamily, Location, Manufacturer, Meter
+from .models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer, Meter
 from .selectors import descendant_location_ids, location_paths
 
 
@@ -63,10 +63,12 @@ class EquipmentForm(forms.ModelForm):
         fields = [
             "code", "designation", "family", "location", "parent", "status", "criticality",
             "manufacturer", "brand", "model", "serial_number", "commissioning_date",
+            "asset_kind", "registration_plate", "vin", "first_registration",
             "responsible", "required_hours_per_day", "operating_days_per_week", "photo", "notes",
         ]
         widgets = {
             "commissioning_date": DateInput(),
+            "first_registration": DateInput(),
             "notes": forms.Textarea(attrs={"rows": 3}),
             # Champ fichier simple : la photo actuelle est affichée sur la fiche, via une vue protégée.
             "photo": forms.FileInput(attrs={"accept": "image/*"}),
@@ -86,6 +88,10 @@ class EquipmentForm(forms.ModelForm):
         self.fields["responsible"].queryset = User.objects.filter(tenant=get_current_tenant(), is_active=True)
         self.fields["code"].widget.attrs.update({"autocomplete": "off", "style": "text-transform: uppercase"})
         self.fields["operating_days_per_week"].required = False
+        self.fields["asset_kind"].required = False
+
+    def clean_asset_kind(self):
+        return self.cleaned_data.get("asset_kind") or self.instance.asset_kind or Equipment.AssetKind.GENERAL
 
     def clean_operating_days_per_week(self):
         """Champ facultatif à la saisie : à défaut, la valeur actuelle de l'équipement (6 jours pour un nouveau)."""
@@ -95,6 +101,17 @@ class EquipmentForm(forms.ModelForm):
     def clean_code(self):
         code = self.cleaned_data["code"].strip().upper()
         return _ensure_unique(self, "code", code, code__iexact=code)
+
+
+class EquipmentControlForm(forms.ModelForm):
+    class Meta:
+        model = EquipmentControl
+        fields = ["kind", "performed_on", "next_due_on", "result", "inspector", "report_reference", "notes"]
+        widgets = {
+            "performed_on": DateInput(),
+            "next_due_on": DateInput(),
+            "notes": forms.Textarea(attrs={"rows": 3}),
+        }
 
 
 class MeterForm(forms.ModelForm):

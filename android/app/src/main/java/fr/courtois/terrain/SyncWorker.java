@@ -1,0 +1,70 @@
+package fr.courtois.terrain;
+
+import android.content.Context;
+import androidx.annotation.NonNull;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+import androidx.work.WorkManager;
+import org.json.JSONObject;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/** Envoie la file locale avec des UUID stables, puis rafraichit le catalogue. */
+public final class SyncWorker extends Worker {
+    public SyncWorker(@NonNull Context context,@NonNull WorkerParameters parameters){super(context,parameters);}
+    @NonNull @Override public Result doWork(){
+        Context context=getApplicationContext();
+        if(SecureToken.read(context).isEmpty())return Result.success();
+        LocalStore db=new LocalStore(context);
+        try{
+            for(JSONObject op:db.pending()){
+                String id=op.getString("operation_id");
+                op.remove("last_error");
+                try{
+                    ApiClient.command(context,op);
+                    db.done(id);
+                }catch(ApiClient.ApiFailure failure){
+                    db.failed(id,failure.getMessage());
+                    if(failure.status==400 || failure.status==403 || failure.status==404 || failure.status==409){
+                        // La commande reste recuperable jusqu'a correction par le technicien.
+                        continue;
+                    }
+                    return Result.retry();
+                }
+            }
+            List<JSONObject> equipment=ApiClient.all(context,"/api/v1/equipements/");
+            List<JSONObject> items=ApiClient.all(context,"/api/v1/mobile/articles/");
+            List<JSONObject> warehouses=ApiClient.all(context,"/api/v1/mobile/magasins/");
+            List<JSONObject> controls=ApiClient.all(context,"/api/v1/controles/");
+            db.putEquipment(equipment);
+            db.putItems(items);
+            db.putWarehouses(warehouses);
+            db.putControls(controls);
+            context.getSharedPreferences("terrain",Context.MODE_PRIVATE).edit()
+                    .putLong("last_sync",System.currentTimeMillis()).apply();
+            return Result.success();
+        }catch(Exception e){return Result.retry();}
+        finally{db.close();}
+    }
+
+    private static Constraints online(){
+        return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+    }
+    public static void enqueue(Context context){
+        OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(SyncWorker.class)
+                .setConstraints(online()).build();
+        WorkManager.getInstance(context).enqueue(request);
+    }
+    public static void schedule(Context context){
+        PeriodicWorkRequest periodic=new PeriodicWorkRequest.Builder(
+                SyncWorker.class,15,TimeUnit.MINUTES).setConstraints(online()).build();
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "courtois-periodic-sync",ExistingPeriodicWorkPolicy.KEEP,periodic);
+        enqueue(context);
+    }
+}

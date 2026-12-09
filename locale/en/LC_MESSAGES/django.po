@@ -9836,3 +9836,182 @@ msgstr "Tracking of all work orders."
 #: templates/workorders/wo_plan.html:20
 msgid "Dès qu'un intervenant est désigné, l'OT passe à « Affecté »."
 msgstr "As soon as someone is assigned, the work order moves to “Assigned”."
+
+
+# Extensions Courtois: flotte, code-barres et synchronisation
+msgid "Materiel general"
+msgstr "General equipment"
+
+msgid "Vehicule routier"
+msgstr "Road vehicle"
+
+msgid "Engin de chantier"
+msgstr "Construction machine"
+
+msgid "Nacelle / levage"
+msgstr "Aerial platform / lifting"
+
+msgid "Outillage"
+msgstr "Tools"
+
+msgid "Installation / batiment"
+msgstr "Facility / building"
+
+msgid "categorie de materiel"
+msgstr "equipment category"
+
+msgid "immatriculation"
+msgstr "registration plate"
+
+msgid "numero VIN / chassis"
+msgstr "VIN / chassis number"
+
+msgid "premiere mise en circulation"
+msgstr "first registration"
+
+msgid "Controle technique"
+msgstr "Roadworthiness inspection"
+
+msgid "Verification generale periodique"
+msgstr "Periodic general inspection"
+
+msgid "Autre verification"
+msgstr "Other inspection"
+
+msgid "Conforme"
+msgstr "Compliant"
+
+msgid "Non conforme"
+msgstr "Non-compliant"
+
+msgid "equipement"
+msgstr "equipment"
+
+msgid "type de controle"
+msgstr "inspection type"
+
+msgid "date de verification"
+msgstr "inspection date"
+
+msgid "prochaine echeance"
+msgstr "next due date"
+
+msgid "resultat"
+msgstr "result"
+
+msgid "organisme / controleur"
+msgstr "inspection body / inspector"
+
+msgid "reference du rapport"
+msgstr "report reference"
+
+msgid "controle reglementaire"
+msgstr "regulatory inspection"
+
+msgid "controles reglementaires"
+msgstr "regulatory inspections"
+
+msgid "Controle enregistre."
+msgstr "Inspection recorded."
+
+msgid "Cette référence est déjà utilisée comme code-barres."
+msgstr "This reference is already used as a barcode."
+
+msgid "Scanner ou saisir un code-barres"
+msgstr "Scan or enter a barcode"
+
+msgid "Saisissez un code-barres."
+msgstr "Enter a barcode."
+
+msgid "Ce code-barres est deja associe a un article."
+msgstr "This barcode is already associated with an item."
+
+msgid "Ce code est deja utilise comme reference article."
+msgstr "This code is already used as an item reference."
+
+msgid "code-barres"
+msgstr "barcode"
+
+msgid "libelle"
+msgstr "label"
+
+msgid "Le code-barres ne peut pas etre vide."
+msgstr "The barcode cannot be blank."
+
+msgid "Code-barres ajoute."
+msgstr "Barcode added."
+
+msgid "Code-barres retire."
+msgstr "Barcode removed."
+
+msgid "identifiant operation"
+msgstr "operation identifier"
+
+msgid "operation"
+msgstr "operation"
+
+msgid "empreinte contenu"
+msgstr "payload fingerprint"
+
+msgid "operation mobile"
+msgstr "mobile operation"
+
+msgid "operations mobiles"
+msgstr "mobile operations"
+
+msgid "Controle reglementaire"
+msgstr "Regulatory inspection"
+
+msgid "Controle CT / VGP"
+msgstr "CT / VGP inspection"
+
+msgid "Type de materiel"
+msgstr "Equipment type"
+
+msgid "Immatriculation"
+msgstr "Registration plate"
+
+msgid "VIN / chassis"
+msgstr "VIN / chassis"
+
+msgid "Premiere mise en circulation"
+msgstr "First registration"
+
+msgid "Controles CT / VGP"
+msgstr "CT / VGP inspections"
+
+msgid "Ajouter un controle"
+msgstr "Add inspection"
+
+msgid "Prochaine echeance"
+msgstr "Next due date"
+
+msgid "Aucun controle enregistre."
+msgstr "No inspection recorded."
+
+msgid "Parc roulant, engins et nacelles"
+msgstr "Vehicles, machinery and aerial platforms"
+
+msgid "Codes-barres"
+msgstr "Barcodes"
+
+msgid "Un article peut avoir plusieurs codes-barres distincts de sa reference interne."
+msgstr "An item may have multiple barcodes, distinct from its internal reference."
+
+msgid "Aucun code-barres enregistre."
+msgstr "No barcode registered."
+
+msgid "Associer ce code"
+msgstr "Link this barcode"
+
+msgid "Joignez le rapport de controle PDF dans l'onglet Documents de la fiche equipement."
+msgstr "Attach the PDF inspection report in the equipment Documents tab."
+
+msgid "Les rapports PDF sont a joindre dans l'onglet Documents de l'equipement."
+msgstr "Attach PDF reports in the equipment Documents tab."
+
+msgid "code-barres d'article"
+msgstr "item barcode"
+
+msgid "codes-barres d'articles"
+msgstr "item barcodes"

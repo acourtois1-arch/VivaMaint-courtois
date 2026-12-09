@@ -112,6 +112,14 @@ def equipment_photo_upload_to(instance, filename):
 
 
 class Equipment(TenantScopedModel):
+    class AssetKind(models.TextChoices):
+        GENERAL = "general", _("Materiel general")
+        VEHICLE = "vehicle", _("Vehicule routier")
+        MACHINE = "machine", _("Engin de chantier")
+        LIFTING = "lifting", _("Nacelle / levage")
+        TOOL = "tool", _("Outillage")
+        FACILITY = "facility", _("Installation / batiment")
+
     class Status(models.TextChoices):
         IN_SERVICE = "in_service", _("En service")
         STOPPED = "stopped", _("Arrêté")
@@ -136,6 +144,10 @@ class Equipment(TenantScopedModel):
     brand = models.CharField(_("marque"), max_length=100, blank=True)
     model = models.CharField(_("modèle"), max_length=100, blank=True)
     serial_number = models.CharField(_("n° de série"), max_length=100, blank=True)
+    asset_kind = models.CharField(_("categorie de materiel"), max_length=16, choices=AssetKind.choices, default=AssetKind.GENERAL)
+    registration_plate = models.CharField(_("immatriculation"), max_length=32, blank=True)
+    vin = models.CharField(_("numero VIN / chassis"), max_length=64, blank=True)
+    first_registration = models.DateField(_("premiere mise en circulation"), null=True, blank=True)
     commissioning_date = models.DateField(_("date de mise en service"), null=True, blank=True)
     location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="equipment", verbose_name=_("localisation"))
     parent = models.ForeignKey(
@@ -193,6 +205,41 @@ class Equipment(TenantScopedModel):
                     raise ValidationError({"parent": _("Ce choix créerait une boucle entre équipements.")})
                 seen.add(node.pk)
                 node = node.parent
+
+
+class EquipmentControl(TenantScopedModel):
+    """Resultat date d'un controle, a distinguer du plan d'echeances preventives."""
+
+    class Kind(models.TextChoices):
+        CT = "ct", _("Controle technique")
+        VGP = "vgp", _("Verification generale periodique")
+        OTHER = "other", _("Autre verification")
+
+    class Result(models.TextChoices):
+        PASS = "pass", _("Conforme")
+        OBSERVATIONS = "observations", _("Observations")
+        FAIL = "fail", _("Non conforme")
+
+    equipment = models.ForeignKey(Equipment, on_delete=models.PROTECT, related_name="controls", verbose_name=_("equipement"))
+    kind = models.CharField(_("type de controle"), max_length=12, choices=Kind.choices)
+    performed_on = models.DateField(_("date de verification"))
+    next_due_on = models.DateField(_("prochaine echeance"), null=True, blank=True)
+    result = models.CharField(_("resultat"), max_length=16, choices=Result.choices)
+    inspector = models.CharField(_("organisme / controleur"), max_length=160, blank=True)
+    report_reference = models.CharField(_("reference du rapport"), max_length=120, blank=True)
+    notes = models.TextField(_("observations"), blank=True)
+
+    class Meta:
+        verbose_name = _("controle reglementaire")
+        verbose_name_plural = _("controles reglementaires")
+        ordering = ["-performed_on", "-pk"]
+        indexes = [models.Index(fields=["tenant", "kind", "next_due_on"], name="asset_control_due_idx")]
+
+    def clean(self):
+        self.check_same_tenant(equipment=self.equipment if self.equipment_id else None)
+
+    def __str__(self):
+        return f"{self.equipment.code} - {self.get_kind_display()} - {self.performed_on}"
 
 
 class Meter(TenantScopedModel):

@@ -19,6 +19,8 @@ urlpatterns = [
     path("notifications/", include("apps.notifications.urls")),
     path("api/v1/", include("apps.condition.api_urls")),
     path("api/v1/", include("apps.assets.api.urls")),
+    path("api/v1/", include("apps.inventory.mobile_api_urls")),
+    path("api/v1/", include("apps.mobile.urls")),
     path("admin-plateforme/", admin.site.urls),
     # Interrogée par Caddy (SaaS) avant d'émettre un certificat HTTPS ; bloquée depuis l'extérieur.
     path("interne/tls/", tls_check, name="tls_check"),

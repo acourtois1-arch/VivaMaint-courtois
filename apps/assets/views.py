@@ -33,6 +33,7 @@ from .forms import (
     AttachmentForm,
     EquipmentFamilyForm,
     EquipmentForm,
+    EquipmentControlForm,
     LocationForm,
     ManufacturerForm,
     MeterForm,
@@ -40,6 +41,7 @@ from .forms import (
 )
 from .models import (
     Equipment,
+    EquipmentControl,
     EquipmentFamily,
     Location,
     Manufacturer,
@@ -155,6 +157,7 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
             "location_path": equipment.location.full_path,
             "children": equipment.children.select_related("location").order_by("code"),
             "meters": equipment.meters.all(),
+            "controls": equipment.controls.select_related("created_by").order_by("-performed_on", "-pk"),
             "attachment_count": Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).count(),
             "statuses": Equipment.Status.choices,
         })
@@ -194,6 +197,55 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
                 tenant=self.request.tenant, object_type=Equipment._meta.label, object_id=str(equipment.pk),
             ).select_related("user")[:100]
         return context
+
+
+class EquipmentControlCreateView(CapabilityRequiredMixin, CreateView):
+    required_capability = "assets.manage"
+    form_class = EquipmentControlForm
+    template_name = "assets/control_form.html"
+
+    def get_equipment(self):
+        return get_object_or_404(Equipment, pk=self.kwargs["pk"])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["equipment"] = self.get_equipment()
+        return context
+
+    def form_valid(self, form):
+        self.object = form.save(commit=False)
+        self.object.equipment = self.get_equipment()
+        self.object.created_by = self.request.user
+        self.object.full_clean()
+        self.object.save()
+        log_action(AuditLog.Action.CREATE, request=self.request, obj=self.object)
+        messages.success(self.request, _("Controle enregistre."))
+        return redirect(self.object.equipment)
+
+
+class EquipmentControlUpdateView(CapabilityRequiredMixin, UpdateView):
+    required_capability = "assets.manage"
+    form_class = EquipmentControlForm
+    template_name = "assets/control_form.html"
+    model = EquipmentControl
+
+    def get_queryset(self):
+        return EquipmentControl.objects.select_related("equipment")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["equipment"] = self.object.equipment
+        return context
+
+    def form_valid(self, form):
+        changes = form_changes(form)
+        response = super().form_valid(form)
+        if changes:
+            log_action(AuditLog.Action.UPDATE, request=self.request, obj=self.object, changes=changes)
+        return response
+
+    def get_success_url(self):
+        return self.object.equipment.get_absolute_url()
 
 
 class EquipmentCreateView(CapabilityRequiredMixin, CreateView):

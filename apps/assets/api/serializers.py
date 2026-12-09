@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext
 from rest_framework import serializers
 
-from ..models import Equipment, EquipmentFamily, Location, Manufacturer, Meter
+from ..models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer, Meter
 
 
 class TenantRelatedField(serializers.PrimaryKeyRelatedField):
@@ -66,6 +66,16 @@ class MeterSerializer(serializers.ModelSerializer):
         read_only_fields = ["current_value", "last_reading_at"]
 
 
+class EquipmentControlSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EquipmentControl
+        fields = [
+            "id", "equipment", "kind", "performed_on", "next_due_on", "result",
+            "inspector", "report_reference", "notes", "created_at", "updated_at",
+        ]
+        read_only_fields = fields
+
+
 class EquipmentSerializer(_CleanOnValidateMixin, serializers.ModelSerializer):
     family = TenantRelatedField(EquipmentFamily)
     location = TenantRelatedField(Location)
@@ -83,6 +93,7 @@ class EquipmentSerializer(_CleanOnValidateMixin, serializers.ModelSerializer):
             "id", "code", "designation", "family", "location", "parent", "status", "status_label",
             "criticality", "manufacturer", "brand", "model", "serial_number", "commissioning_date",
             "required_hours_per_day", "notes", "meters",
+            "asset_kind", "registration_plate", "vin", "first_registration", "qr_token", "updated_at",
         ]
 
     def validate_code(self, value):

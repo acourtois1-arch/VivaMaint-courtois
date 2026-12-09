@@ -6,10 +6,11 @@ from apps.core.models import AuditLog
 from apps.core.services import log_action
 
 from .. import selectors
-from ..models import Equipment, EquipmentFamily, Location, Manufacturer
+from ..models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer
 from .serializers import (
     EquipmentFamilySerializer,
     EquipmentSerializer,
+    EquipmentControlSerializer,
     LocationSerializer,
     ManufacturerSerializer,
 )
@@ -51,6 +52,22 @@ class ManufacturerViewSet(_TenantViewSet):
 
     def get_queryset(self):
         return Manufacturer.objects.order_by("name")
+
+
+class EquipmentControlViewSet(TenantAPIMixin, viewsets.ReadOnlyModelViewSet):
+    permission_classes = [HasCapability]
+    read_capability = "assets.view"
+    serializer_class = EquipmentControlSerializer
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        queryset = EquipmentControl.objects.select_related("equipment").order_by("-performed_on", "-pk")
+        equipment_id = self.request.query_params.get("equipment")
+        if equipment_id:
+            if not equipment_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(equipment_id=int(equipment_id))
+        return queryset
 
 
 class EquipmentViewSet(_TenantViewSet):

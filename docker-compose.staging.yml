@@ -1,0 +1,78 @@
+# Compose autonome de recette: ne JAMAIS l'empiler sur docker-compose.yml.
+# docker compose -p vivamaint-courtois-test -f docker-compose.staging.yml up -d --build
+# Projet et volumes totalement distincts. Web accessible seulement depuis localhost:18081.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-easymaint_test}
+      POSTGRES_USER: ${POSTGRES_USER:-easymaint_test}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-easymaint_test} -d ${POSTGRES_DB:-easymaint_test}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    image: vivamaint-courtois-staging:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        REQUIREMENTS: ${EASYMAINT_REQUIREMENTS:-base}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18081:8000"
+    volumes:
+      - media:/app/media
+      - ./sauvegardes:/app/sauvegardes:ro
+
+  scheduler:
+    image: vivamaint-courtois-staging:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    entrypoint: ["python", "manage.py"]
+    command: ["run_scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    volumes:
+      - media:/app/media
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-easymaint_test}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD dans .env}
+      PGDATABASE: ${POSTGRES_DB:-easymaint_test}
+      TZ: ${EASYMAINT_TIME_ZONE:-Europe/Paris}
+      BACKUP_HOUR: ${EASYMAINT_BACKUP_HOUR:-1}
+      BACKUP_KEEP_DAYS: ${EASYMAINT_BACKUP_KEEP_DAYS:-14}
+    entrypoint: ["sh", "/scripts/backup_daemon.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+      - media:/media:ro
+      - ./sauvegardes:/sauvegardes
+
+volumes:
+  pgdata:
+  media:

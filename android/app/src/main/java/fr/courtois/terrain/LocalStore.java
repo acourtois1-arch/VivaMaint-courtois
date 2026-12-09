@@ -1,0 +1,143 @@
+package fr.courtois.terrain;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Cache local et file de commandes durables, conserves apres redemarrage. */
+public final class LocalStore extends SQLiteOpenHelper {
+    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 1); }
+
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE equipment (id INTEGER PRIMARY KEY, code TEXT, name TEXT, qr TEXT, body TEXT)");
+        db.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY, code TEXT, name TEXT, body TEXT)");
+        db.execSQL("CREATE TABLE barcodes (value TEXT PRIMARY KEY, item_id INTEGER)");
+        db.execSQL("CREATE TABLE warehouses (id INTEGER PRIMARY KEY, code TEXT, body TEXT)");
+        db.execSQL("CREATE TABLE controls (id INTEGER PRIMARY KEY, equipment_id INTEGER, body TEXT)");
+        db.execSQL("CREATE TABLE pending (uuid TEXT PRIMARY KEY, kind TEXT, payload TEXT, last_error TEXT DEFAULT '')");
+    }
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        throw new IllegalStateException("Mise a niveau de schema non prise en charge.");
+    }
+
+    private static void put(SQLiteDatabase db, String table, ContentValues cv) {
+        db.insertWithOnConflict(table, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public synchronized void putEquipment(List<JSONObject> rows) throws Exception {
+        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
+        try {
+            for(JSONObject x: rows) {
+                ContentValues cv = new ContentValues();
+                cv.put("id", x.getInt("id")); cv.put("code", x.optString("code"));
+                cv.put("name", x.optString("designation")); cv.put("qr", x.optString("qr_token"));
+                cv.put("body", x.toString()); put(db,"equipment",cv);
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+    public synchronized void putItems(List<JSONObject> rows) throws Exception {
+        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
+        try {
+            for(JSONObject x: rows) {
+                int id = x.getInt("id");
+                ContentValues cv=new ContentValues();
+                cv.put("id",id);cv.put("code",x.optString("reference"));
+                cv.put("name",x.optString("designation"));cv.put("body",x.toString());
+                put(db,"items",cv);
+                db.delete("barcodes","item_id=?",new String[]{String.valueOf(id)});
+                JSONArray codes = x.optJSONArray("barcodes");
+                if(codes!=null)for(int i=0;i<codes.length();i++){
+                    String code=codes.getJSONObject(i).optString("value");
+                    if(!code.isEmpty()){
+                        ContentValues bc=new ContentValues();
+                        bc.put("value",code);bc.put("item_id",id);put(db,"barcodes",bc);
+                    }
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+    public synchronized void putWarehouses(List<JSONObject> rows) throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try {
+            for(JSONObject x:rows){
+                ContentValues cv=new ContentValues();cv.put("id",x.getInt("id"));
+                cv.put("code",x.optString("code"));cv.put("body",x.toString());put(db,"warehouses",cv);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    public synchronized void putControls(List<JSONObject> rows) throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            for(JSONObject x:rows){ContentValues cv=new ContentValues();
+                cv.put("id",x.getInt("id"));cv.put("equipment_id",x.optInt("equipment"));
+                cv.put("body",x.toString());put(db,"controls",cv);}
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+
+    public synchronized JSONObject findEquipment(String query) {
+        return find("SELECT body FROM equipment WHERE qr=? OR UPPER(code)=UPPER(?) LIMIT 1",query,query);
+    }
+    public synchronized JSONObject findItem(String query) {
+        JSONObject item=find("SELECT body FROM items WHERE UPPER(code)=UPPER(?) LIMIT 1",query);
+        if(item!=null)return item;
+        return find("SELECT items.body FROM items JOIN barcodes ON items.id=barcodes.item_id WHERE barcodes.value=? LIMIT 1",query);
+    }
+    public synchronized JSONObject findEquipmentId(int id) {
+        return find("SELECT body FROM equipment WHERE id=?",String.valueOf(id));
+    }
+    private JSONObject find(String query,String... args) {
+        try(Cursor c=getReadableDatabase().rawQuery(query,args)){
+            if(c.moveToFirst())return new JSONObject(c.getString(0));
+        }catch(Exception ignored){}
+        return null;
+    }
+    public synchronized List<JSONObject> list(String table,int limit) {
+        if(!table.equals("equipment")&&!table.equals("items")&&!table.equals("warehouses"))throw new IllegalArgumentException();
+        List<JSONObject> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT body FROM "+table+" ORDER BY code LIMIT "+limit,null)){
+            while(c.moveToNext())result.add(new JSONObject(c.getString(0)));
+        }catch(Exception ignored){}
+        return result;
+    }
+    public synchronized int count(String table){
+        if(!table.equals("equipment")&&!table.equals("items")&&!table.equals("pending"))throw new IllegalArgumentException();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM "+table,null)){return c.moveToFirst()?c.getInt(0):0;}
+    }
+    public synchronized String enqueue(String kind, JSONObject payload){
+        String id=UUID.randomUUID().toString();
+        ContentValues cv=new ContentValues();cv.put("uuid",id);cv.put("kind",kind);
+        cv.put("payload",payload.toString());getWritableDatabase().insertOrThrow("pending",null,cv);
+        return id;
+    }
+    public synchronized List<JSONObject> pending(){
+        List<JSONObject> rows=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT uuid,kind,payload,last_error FROM pending ORDER BY rowid",null)){
+            while(c.moveToNext()){
+                JSONObject x=new JSONObject();x.put("operation_id",c.getString(0));
+                x.put("kind",c.getString(1));x.put("payload",new JSONObject(c.getString(2)));
+                x.put("last_error",c.getString(3));rows.add(x);
+            }
+        }catch(Exception ignored){}
+        return rows;
+    }
+    public synchronized void done(String uuid){getWritableDatabase().delete("pending","uuid=?",new String[]{uuid});}
+    public synchronized void failed(String uuid,String reason){
+        ContentValues cv=new ContentValues();cv.put("last_error",reason);
+        getWritableDatabase().update("pending",cv,"uuid=?",new String[]{uuid});
+    }
+    public synchronized void clearCache(){
+        SQLiteDatabase db=getWritableDatabase();
+        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls"})db.delete(table,null,null);
+    }
+}
