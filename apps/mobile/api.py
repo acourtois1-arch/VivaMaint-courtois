@@ -1,0 +1,163 @@
+"""Entree de synchronisation hors ligne, validations via les services VivaMaint.
+
+Un POST represente une seule commande; le serveur renvoie le resultat stocke
+si le meme operation_id est renvoye. La DB et les mutations sont atomiques.
+"""
+import hashlib
+import json
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.assets.models import Equipment, Meter
+from apps.assets.services import record_reading
+from apps.core.api import TenantAPIMixin
+from apps.inventory.models import Item, Warehouse
+from apps.inventory import services as stock_services
+from apps.workorders import services as work_services
+from apps.workorders.models import Priority
+from .models import MobileOperation
+
+
+COMMAND_CAPABILITIES = {
+    "request.create": "requests.create",
+    "meter.record": "meters.record",
+    "stock.issue": "stock.move",
+    "stock.receive": "stock.move",
+}
+
+
+class OperationSerializer(serializers.Serializer):
+    operation_id = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=list(COMMAND_CAPABILITIES))
+    payload = serializers.DictField()
+
+
+class WorkRequestPayload(serializers.Serializer):
+    equipment_id = serializers.IntegerField(min_value=1)
+    description = serializers.CharField(allow_blank=False, max_length=5000)
+    priority = serializers.ChoiceField(choices=Priority.choices, default=Priority.NORMAL)
+    production_stopped = serializers.BooleanField(default=False)
+
+
+class MeterPayload(serializers.Serializer):
+    meter_id = serializers.IntegerField(min_value=1)
+    value = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+    reading_at = serializers.DateTimeField()
+    note = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+class StockIssuePayload(serializers.Serializer):
+    item_id = serializers.IntegerField(min_value=1)
+    warehouse_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value="0.001")
+    reason = serializers.CharField(max_length=255, allow_blank=False)
+    equipment_id = serializers.IntegerField(min_value=1, required=False)
+
+
+class StockReceivePayload(serializers.Serializer):
+    item_id = serializers.IntegerField(min_value=1)
+    warehouse_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value="0.001")
+    unit_cost = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=0)
+    document = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+PAYLOAD_SERIALIZERS = {
+    "request.create": WorkRequestPayload,
+    "meter.record": MeterPayload,
+    "stock.issue": StockIssuePayload,
+    "stock.receive": StockReceivePayload,
+}
+
+
+def _execute(kind, payload, user):
+    if kind == "request.create":
+        equipment = get_object_or_404(Equipment, pk=payload["equipment_id"])
+        obj = work_services.create_request(
+            user=user, equipment=equipment, description=payload["description"],
+            priority=payload["priority"], production_stopped=payload["production_stopped"],
+        )
+        return {"object": "request", "id": obj.pk, "number": obj.number}
+
+    if kind == "meter.record":
+        meter = get_object_or_404(Meter, pk=payload["meter_id"])
+        obj = record_reading(
+            meter, payload["value"], reading_at=payload["reading_at"],
+            user=user, note=payload["note"],
+        )
+        return {"object": "meter_reading", "id": obj.pk, "meter_id": meter.pk}
+
+    item = get_object_or_404(Item, pk=payload["item_id"], is_active=True)
+    warehouse = get_object_or_404(Warehouse, pk=payload["warehouse_id"], is_active=True)
+    if kind == "stock.issue":
+        equipment = get_object_or_404(Equipment, pk=payload["equipment_id"]) if payload.get("equipment_id") else None
+        movement = stock_services.issue(
+            item=item, warehouse=warehouse, quantity=payload["quantity"],
+            user=user, reason=payload["reason"], equipment=equipment,
+        )
+    else:
+        movement = stock_services.receive(
+            item=item, warehouse=warehouse, quantity=payload["quantity"],
+            unit_cost=payload["unit_cost"], user=user, document=payload["document"],
+            reason=payload["reason"],
+        )
+    return {"object": "stock_movement", "id": movement.pk, "number": movement.number}
+
+
+class MobileOperationView(TenantAPIMixin, APIView):
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["post", "options"]
+
+    def post(self, request):
+        if request.user.tenant_id is None:
+            return Response({"detail": "Compte sans entreprise."}, status=status.HTTP_403_FORBIDDEN)
+        envelope = OperationSerializer(data=request.data)
+        envelope.is_valid(raise_exception=True)
+        args = envelope.validated_data
+        kind = args["kind"]
+        if not request.user.has_capability(COMMAND_CAPABILITIES[kind]):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+
+        payload_serializer = PAYLOAD_SERIALIZERS[kind](data=args["payload"])
+        payload_serializer.is_valid(raise_exception=True)
+        payload = payload_serializer.validated_data
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                {"kind": kind, "payload": args["payload"]},
+                sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+
+        try:
+            with transaction.atomic():
+                op, created = MobileOperation.objects.select_for_update().get_or_create(
+                    operation_id=args["operation_id"],
+                    defaults={
+                        "kind": kind,
+                        "payload_hash": fingerprint,
+                        "created_by": request.user,
+                    },
+                )
+                if not created:
+                    if op.payload_hash != fingerprint or op.created_by_id != request.user.pk:
+                        return Response({"detail": "Identifiant d'operation deja utilise pour une autre commande."},
+                                        status=status.HTTP_409_CONFLICT)
+                    return Response({"operation_id": str(op.operation_id), "replayed": True, "result": op.result})
+                result = _execute(kind, payload, request.user)
+                op.result = result
+                op.save(update_fields=["result", "updated_at"])
+        except DjangoValidationError as exc:
+            detail = getattr(exc, "message_dict", None) or exc.messages
+            raise serializers.ValidationError(detail) from exc
+
+        return Response(
+            {"operation_id": str(op.operation_id), "replayed": False, "result": result},
+            status=status.HTTP_201_CREATED,
+        )
