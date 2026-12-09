@@ -11,10 +11,12 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.forms import LoginForm
+from rest_framework.authtoken.models import Token
 from apps.assets.models import Equipment, EquipmentControl, Meter
 from apps.assets.services import record_reading
 from apps.core.api import TenantAPIMixin
@@ -143,6 +145,44 @@ def _execute(kind, payload, user):
             reason=payload["reason"],
         )
     return {"object": "stock_movement", "id": movement.pk, "number": movement.number}
+
+
+class MobileLoginView(APIView):
+    """Connexion des salaries avec les verifications et le blocage VivaMaint."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    http_method_names = ["post", "options"]
+
+    def post(self, request):
+        username = str(request.data.get("username", "")).strip()
+        password = str(request.data.get("password", ""))
+        if not username or not password:
+            return Response({"detail": "Identifiant et mot de passe requis."}, status=status.HTTP_400_BAD_REQUEST)
+        form = LoginForm(request=request._request, data={"username": username, "password": password})
+        if not form.is_valid():
+            return Response({"detail": "Connexion refusee, verifiez vos identifiants ou le blocage temporaire."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        user = form.get_user()
+        if user.tenant_id is None or not user.is_active or not user.tenant.is_active:
+            return Response({"detail": "Compte non autorise."}, status=status.HTTP_403_FORBIDDEN)
+        token, _ = Token.objects.get_or_create(user=user)
+        log_action(AuditLog.Action.LOGIN, request=request._request, user=user)
+        return Response({
+            "token": token.key,
+            "user": {"id": user.pk, "username": user.username,
+                     "first_name": user.first_name, "last_name": user.last_name},
+            "tenant": user.tenant.code,
+        })
+
+
+class MobileLogoutView(TenantAPIMixin, APIView):
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["post", "options"]
+
+    def post(self, request):
+        Token.objects.filter(user=request.user).delete()
+        log_action(AuditLog.Action.LOGOUT, request=request._request, user=request.user)
+        return Response({"detail": "Session mobile revoquee."})
 
 
 class MobileOperationView(TenantAPIMixin, APIView):
