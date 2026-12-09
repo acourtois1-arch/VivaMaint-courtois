@@ -14,7 +14,7 @@ from apps.accounts.models import User
 from apps.core.models import Attachment
 from apps.core.tenancy import get_current_tenant
 
-from .models import Equipment, EquipmentFamily, Location, Manufacturer, Meter
+from .models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer, Meter
 from .selectors import descendant_location_ids, location_paths
 
 
