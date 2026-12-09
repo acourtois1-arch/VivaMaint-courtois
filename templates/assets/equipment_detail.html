@@ -92,6 +92,33 @@
         <p class="muted mb-0">{% translate "Aucun sous-équipement." %}</p>
       {% endfor %}
     </section>
+    <section class="card-em">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="mb-0">{% translate "Controles CT / VGP" %}</h2>
+        {% if user|can:"assets.manage" %}
+          <a class="small" href="{% url 'assets:equipment_control_create' equipment.pk %}">+ {% translate "Ajouter un controle" %}</a>
+        {% endif %}
+      </div>
+      {% for control in controls|slice:":8" %}
+        <div class="py-2 border-bottom">
+          <div class="d-flex justify-content-between gap-2">
+            <strong>{{ control.get_kind_display }}</strong>
+            <span class="badge-em {% if control.result == 'fail' %}b-red{% elif control.result == 'observations' %}b-orange{% else %}b-green{% endif %}">{{ control.get_result_display }}</span>
+          </div>
+          <div class="small muted">
+            {{ control.performed_on|date:"d/m/Y" }}
+            {% if control.next_due_on %} · {% translate "Prochaine echeance" %} {{ control.next_due_on|date:"d/m/Y" }}{% endif %}
+            {% if control.report_reference %} · {{ control.report_reference }}{% endif %}
+          </div>
+          {% if user|can:"assets.manage" %}
+            <a class="small" href="{% url 'assets:equipment_control_update' control.pk %}">{% translate "Modifier" %}</a>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="muted mb-0">{% translate "Aucun controle enregistre." %}</p>
+      {% endfor %}
+      <p class="small muted mt-2 mb-0">{% translate "Les rapports PDF sont a joindre dans l'onglet Documents de l'equipement." %}</p>
+    </section>
     {% if show_plans %}
     <section class="card-em">
       <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="mb-0">{% translate "Plans préventifs" %}</h2>{% if user|can:"preventive.manage" %}<a class="small" href="{% url 'preventive:plan_create' %}?equipement={{ equipment.pk }}">+ {% translate "Plan" %}</a>{% endif %}</div>
