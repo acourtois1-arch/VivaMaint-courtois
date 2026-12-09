@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "apps.workforce",
     "apps.workorders",
     "apps.inventory",
+    "apps.mobile",
     "apps.preventive",
     "apps.condition",
     "apps.finance",
