@@ -146,6 +146,35 @@ class Item(TenantScopedModel):
         return self.average_cost or self.unit_price or ZERO
 
 
+class ItemBarcode(TenantScopedModel):
+    """Code EAN, UPC, Code 128 ou autre code scanne, distinct de la reference article.
+
+    Plusieurs codes peuvent designer le meme article, mais un code ne peut
+    designer qu'un seul article dans une entreprise.
+    """
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="barcodes", verbose_name=_("article"))
+    value = models.CharField(_("code-barres"), max_length=128)
+    label = models.CharField(_("libelle"), max_length=100, blank=True)
+
+    class Meta:
+        verbose_name = _("code-barres d'article")
+        verbose_name_plural = _("codes-barres d'articles")
+        ordering = ["value"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "value"], name="uniq_item_barcode_per_tenant"),
+        ]
+
+    def __str__(self):
+        return f"{self.value} - {self.item.reference}"
+
+    def clean(self):
+        self.value = (self.value or "").strip()
+        if not self.value:
+            raise ValidationError({"value": _("Le code-barres ne peut pas etre vide.")})
+        self.check_same_tenant(item=self.item if self.item_id else None)
+
+
 class ItemSupplier(TenantScopedModel):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="suppliers", verbose_name=_("article"))
     supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name="items", verbose_name=_("fournisseur"))
