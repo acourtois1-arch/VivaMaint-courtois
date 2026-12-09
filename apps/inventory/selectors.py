@@ -73,6 +73,7 @@ def filter_items(params, warehouse=None):
         items = items.filter(
             Q(reference__icontains=query) | Q(designation__icontains=query) | Q(manufacturer_reference__icontains=query)
             | Q(brand__icontains=query) | Q(suppliers__supplier_reference__icontains=query)
+            | Q(barcodes__value__icontains=query)
         ).distinct()
     family = params.get("famille")
     if family and str(family).isdigit():
