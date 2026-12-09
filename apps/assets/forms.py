@@ -68,6 +68,7 @@ class EquipmentForm(forms.ModelForm):
         ]
         widgets = {
             "commissioning_date": DateInput(),
+            "first_registration": DateInput(),
             "notes": forms.Textarea(attrs={"rows": 3}),
             # Champ fichier simple : la photo actuelle est affichée sur la fiche, via une vue protégée.
             "photo": forms.FileInput(attrs={"accept": "image/*"}),
