@@ -4,7 +4,7 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 
 ## Etat actuel
 
-- Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
+- Adresse du serveur configurable dans **Parametres du serveur HTTPS** (avec port optionnel). Certificat public valide obligatoire, aucun contournement TLS.\n- Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
 - Telechargement en cache SQLite des fiches equipements, compteurs, articles, codes-barres et stocks du magasin.
 - Lecture des QR codes materiel et codes-barres articles a l'aide de ZXing, sans connexion si le catalogue a deja ete synchronise.
 - Saisies hors ligne: demande de panne, releves heures/km, controle CT/VGP, mouvements d'entree et sortie magasin.
