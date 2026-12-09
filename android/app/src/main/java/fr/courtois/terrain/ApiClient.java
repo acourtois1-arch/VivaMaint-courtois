@@ -8,13 +8,44 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
+import java.util.Locale;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Client HTTPS en acces unique a VivaMaint. Aucun certificat invalide n'est accepte. */
 public final class ApiClient {
-    public static final String BASE = "https://gmao.entreprise-courtois-88.fr";
+    private static final String DEFAULT_BASE = "https://gmao.entreprise-courtois-88.fr";
+    private static final String SERVER_KEY = "server_base";
+
+    public static String getBase(Context context) {
+        return context.getSharedPreferences("terrain", Context.MODE_PRIVATE)
+                .getString(SERVER_KEY, DEFAULT_BASE);
+    }
+
+    /** Accepte uniquement une origine HTTPS sans identifiants, chemin ni query string. */
+    public static String normalizeBase(String value) throws Exception {
+        String raw = value == null ? "" : value.trim();
+        URI uri = new URI(raw);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                || uri.getUserInfo() != null || uri.getRawQuery() != null
+                || uri.getRawFragment() != null
+                || (uri.getRawPath() != null && !uri.getRawPath().isEmpty()
+                    && !"/".equals(uri.getRawPath()))
+                || uri.getPort() > 65535 || uri.getPort() == 0) {
+            throw new IllegalArgumentException("Saisir une adresse HTTPS valide : https://serveur.exemple.fr[:port]");
+        }
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
+        String authority = host.contains(":") ? "[" + host + "]" : host;
+        return "https://" + authority + port;
+    }
+
+    public static void setBase(Context context, String value) throws Exception {
+        context.getSharedPreferences("terrain", Context.MODE_PRIVATE).edit()
+                .putString(SERVER_KEY, normalizeBase(value)).commit();
+    }
     private ApiClient(){}
 
     private static String read(InputStream in) throws Exception {
@@ -26,9 +57,15 @@ public final class ApiClient {
     }
 
     private static Object request(Context context,String path,String method,JSONObject body,boolean auth) throws Exception {
-        URL url = new URL(path.startsWith("https://")?path:BASE+path);
-        if(!"https".equals(url.getProtocol()) || !BASE.equals(url.getProtocol()+"://"+url.getHost()))
+        String base = getBase(context);
+        URL url = new URL(path.startsWith("https://") ? path : base + path);
+        URL expected = new URL(base);
+        if (!"https".equalsIgnoreCase(url.getProtocol())
+                || !expected.getHost().equalsIgnoreCase(url.getHost())
+                || expected.getPort() != url.getPort()
+                || !url.getPath().startsWith("/api/v1/")) {
             throw new IllegalArgumentException("Adresse API non autorisee");
+        }
         HttpURLConnection conn=(HttpURLConnection)url.openConnection();
         conn.setInstanceFollowRedirects(false);
         conn.setRequestMethod(method);conn.setConnectTimeout(12000);conn.setReadTimeout(20000);
