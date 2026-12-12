@@ -31,9 +31,13 @@ if defined JAVA_HOME (
   set "JAVA_EXE=java.exe"
 )
 
+set "JAVA_VER="
 set "JAVA_MAJOR="
-for /f "tokens=3 delims=." %%V in ('"%JAVA_EXE%" -version 2^>^&1 ^| findstr /C:"version"') do set "JAVA_UNUSED=%%V"
-for /f "tokens=2 delims=\x22" %%V in ('"%JAVA_EXE%" -version 2^>^&1 ^| findstr /C:"version"') do set "JAVA_VER=%%V"
+for /f "tokens=3" %%V in ('"%JAVA_EXE%" -version 2^>^&1 ^| findstr /C:"version"') do set "JAVA_VER=%%~V"
+if not defined JAVA_VER (
+  echo [ERREUR] Impossible de lire la version Java.
+  goto :failure
+)
 for /f "tokens=1 delims=." %%V in ("%JAVA_VER%") do set "JAVA_MAJOR=%%V"
 if not "%JAVA_MAJOR%"=="17" (
   echo [ERREUR] Ce projet utilise JDK 17. Version detectee : %JAVA_VER%
