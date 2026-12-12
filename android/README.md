@@ -4,7 +4,8 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 
 ## Etat actuel
 
-- Adresse du serveur configurable dans **Parametres du serveur HTTPS** (avec port optionnel). Certificat public valide obligatoire, aucun contournement TLS.\n- Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
+- Adresse du serveur configurable dans **Parametres du serveur HTTPS** (avec port optionnel). Certificat public valide obligatoire, aucun contournement TLS.
+- Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
 - Telechargement en cache SQLite des fiches equipements, compteurs, articles, codes-barres et stocks du magasin.
 - Lecture des QR codes materiel et codes-barres articles a l'aide de ZXing, sans connexion si le catalogue a deja ete synchronise.
 - Saisies hors ligne: demande de panne, releves heures/km, controle CT/VGP, mouvements d'entree et sortie magasin.
@@ -19,6 +20,25 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 - L'interface ne chiffre pas la base SQLite locale; ne pas mettre d'informations sensibles sur un telephone non gere avant le durcissement.
 - Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations.
 - Le paquet produit par GitHub Actions est un **debug APK de test** et non un APK final de production signe par une cle privee durable.
+
+## Compilation sous Windows (double-clic)
+
+Depuis le dossier `android`, double-cliquer sur **`COMPILER_APK.cmd`**.
+
+Prerequis :
+- **JDK 17** installe, avec `JAVA_HOME` pointe sur le JDK (ou `java.exe` accessible dans `PATH`).
+- **Android SDK Platform 35**, installe via Android Studio ; definir `ANDROID_HOME` si le SDK n'est pas a l'emplacement Windows standard.
+- **Gradle 8.9** accessible depuis `PATH` (`gradle.bat`), ou le wrapper Gradle si vous l'avez ajoute.
+
+Le script verifie Java 17 et la plateforme Android 35, lance `assembleDebug` et copie le fichier dans :
+
+```text
+android\\APK\\Courtois-Terrain-debug.apk
+```
+
+En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du serveur Docker n'est necessaire pour compiler.
+
+**Attention :** il s'agit d'une version de developpement signee avec une cle de debug, pas d'un APK de production ; les APK signes avec une autre cle peuvent necessiter une desinstallation avant mise a jour.
 
 ## Compilation
 
