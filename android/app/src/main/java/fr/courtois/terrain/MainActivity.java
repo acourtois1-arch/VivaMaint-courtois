@@ -632,7 +632,7 @@ public class MainActivity extends AppCompatActivity {
             if(!folder.exists()&&!folder.mkdirs())throw new Exception("Dossier photo inaccessible");
             cameraFile=File.createTempFile("controle-",".jpg",folder);
             Uri uri=FileProvider.getUriForFile(this,
-                    "fr.courtois.terrain.fileprovider",cameraFile);
+                    getPackageName()+".fileprovider",cameraFile);
             picture.launch(uri);
         }catch(Exception e){message("Appareil photo : "+e.getMessage());}
     }
