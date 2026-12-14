@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/courtois-parc-stock-mobile
+      - feature/courtois-v0.2
   pull_request:
 
 jobs:
