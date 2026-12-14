@@ -8,6 +8,7 @@ from apps.assets.control_due import next_due_date
 from apps.assets.models import EquipmentControl
 from apps.assets.vgp_checklists import TEMPLATES, validate_checklist
 from apps.core.tenancy import tenant_context
+from apps.inventory.tests.test_inventory import stock_a
 
 
 @pytest.mark.parametrize("when,months,expected",[
