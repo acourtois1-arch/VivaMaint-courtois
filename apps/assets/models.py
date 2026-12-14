@@ -278,6 +278,44 @@ class EquipmentControl(TenantScopedModel):
         return f"{self.equipment.code} - {self.get_kind_display()} - {self.performed_on}"
 
 
+class EquipmentMaintenance(TenantScopedModel):
+    """Operation effectivement realisee sur un materiel, distincte d'une demande de panne."""
+
+    class Kind(models.TextChoices):
+        OIL = "oil", _("Vidange / lubrification")
+        FILTER = "filter", _("Filtre")
+        PART = "part", _("Remplacement de piece")
+        INSPECTION = "inspection", _("Inspection / entretien")
+        REPAIR = "repair", _("Reparation")
+        OTHER = "other", _("Autre")
+
+    equipment = models.ForeignKey(Equipment, on_delete=models.PROTECT, related_name="maintenance_entries")
+    kind = models.CharField(_("type de maintenance"), max_length=16, choices=Kind.choices)
+    performed_on = models.DateField(_("date d'intervention"))
+    description = models.TextField(_("travaux realises"))
+    meter_value = models.DecimalField(_("compteur au moment du travail"), max_digits=14, decimal_places=2, null=True, blank=True)
+    item = models.ForeignKey("inventory.Item", on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    quantity = models.DecimalField(_("quantite de piece"), max_digits=12, decimal_places=3, null=True, blank=True)
+    stock_movement = models.ForeignKey("inventory.StockMovement", on_delete=models.PROTECT, related_name="+", null=True, blank=True)
+    technician_name = models.CharField(_("intervenant"), max_length=160, blank=True)
+
+    class Meta:
+        ordering = ["-performed_on", "-pk"]
+        indexes = [models.Index(fields=["tenant", "equipment", "performed_on"], name="asset_maint_equipment_idx")]
+
+    def clean(self):
+        self.check_same_tenant(equipment=self.equipment if self.equipment_id else None,
+                               item=self.item if self.item_id else None,
+                               stock_movement=self.stock_movement if self.stock_movement_id else None)
+        if self.quantity is not None and (not self.item_id or self.quantity <= 0):
+            raise ValidationError({"quantity": _("Selectionnez une piece et une quantite positive.")})
+        if self.item_id and self.quantity is None:
+            raise ValidationError({"quantity": _("La quantite de la piece est obligatoire.")})
+
+    def __str__(self):
+        return f"{self.equipment.code} - {self.get_kind_display()} - {self.performed_on}"
+
+
 class Meter(TenantScopedModel):
     class Kind(models.TextChoices):
         HOURS = "hours", _("Heures de fonctionnement")
