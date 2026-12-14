@@ -49,6 +49,7 @@ from .models import (
     MeterReading,
 )
 from .services import change_status, record_reading
+from .vgp_checklists import TEMPLATES
 
 
 def _tenant_required(request):
@@ -210,6 +211,7 @@ class EquipmentControlCreateView(CapabilityRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["equipment"] = self.get_equipment()
+        context["vgp_templates"] = TEMPLATES
         return context
 
     def form_valid(self, form):
@@ -235,6 +237,7 @@ class EquipmentControlUpdateView(CapabilityRequiredMixin, UpdateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["equipment"] = self.object.equipment
+        context["vgp_templates"] = TEMPLATES
         return context
 
     def form_valid(self, form):
