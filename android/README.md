@@ -1,10 +1,12 @@
-# Courtois Terrain - Android 0.3.0-beta.1 (developpement)
+# Courtois Terrain - Android 0.3.1-beta.1 (developpement)
 
 Application Android privee de terrain pour VivaMaint Courtois. Le code Android est dans `android/`. Le backend reste Django dans le meme fork.
 
 ## Etat actuel
 
 - Accueil remanie en tableau de bord a deux colonnes de tuiles d'action.
+- Les menus Machines et Articles ouvrent desormais la liste complete en cache avec recherche en haut, filtrage a la frappe, pagination par 40 et ouverture des fiches au toucher, sans recherche obligatoire.
+- Recherche aussi par immatriculation, reference et codes-barres ; disponible sans reseau.
 - Menu **Parametres** centralisant connexion, serveur HTTPS, synchronisation, file d'attente et deconnexion.
 - Adresse du serveur configurable dans **Parametres du serveur HTTPS** (avec port optionnel). Certificat public valide obligatoire, aucun contournement TLS.
 - Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
@@ -56,7 +58,7 @@ En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du 
 
 ## Compilation
 
-GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.3.0-beta.1-debug`.
+GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.3.1-beta.1-debug`.
 
 En local (SDK Android 35, JDK 17, Gradle 8.9) :
 

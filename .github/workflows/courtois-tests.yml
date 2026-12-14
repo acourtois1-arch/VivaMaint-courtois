@@ -6,6 +6,7 @@ on:
       - feature/courtois-parc-stock-mobile
       - feature/courtois-v0.2
       - feature/courtois-v0.3
+      - feature/courtois-v0.3-catalogues
   pull_request:
 
 jobs:
