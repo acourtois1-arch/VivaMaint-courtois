@@ -6,11 +6,6 @@ import apps.core.models
 class Migration(migrations.Migration):
     dependencies = [
         ("assets", "0004_fleet_controls"),
-        migrations.AddField(
-            model_name="equipmentcontrol",
-            name="pdf_checksum",
-            field=models.CharField(blank=True, editable=False, max_length=64, verbose_name="empreinte du PDF"),
-        ),
     ]
 
     operations = [
@@ -29,5 +24,10 @@ class Migration(migrations.Migration):
             name="report_pdf",
             field=models.FileField(blank=True, upload_to="control_reports/%Y/%m/",
                                    validators=[apps.core.models.validate_attachment], verbose_name="rapport PDF"),
+        ),
+        migrations.AddField(
+            model_name="equipmentcontrol",
+            name="pdf_checksum",
+            field=models.CharField(blank=True, editable=False, max_length=64, verbose_name="empreinte du PDF"),
         ),
     ]
