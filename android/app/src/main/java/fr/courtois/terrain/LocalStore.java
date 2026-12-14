@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** Cache local et file de commandes durables, conserves apres redemarrage. */
 public final class LocalStore extends SQLiteOpenHelper {
-    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 4); }
+    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 5); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE equipment (id INTEGER PRIMARY KEY, code TEXT, name TEXT, qr TEXT, body TEXT)");
