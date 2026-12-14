@@ -10,6 +10,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError as DjangoValidationError, PermissionDenied
 from django.core.files.base import ContentFile
 from django.http import FileResponse
+from django.contrib.contenttypes.models import ContentType
+from apps.core.models import Attachment
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
@@ -424,6 +426,63 @@ class MobileMaintenanceHistoryView(TenantAPIMixin, APIView):
             "technician_name": entry.technician_name,
         } for entry in rows[:2000]]
         return Response({"results": result, "next": None})
+
+
+class MobileEquipmentDocumentsView(TenantAPIMixin, APIView):
+    """Liste des notices et rapports autorises d'une machine."""
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "options"]
+
+    def get(self, request, pk):
+        if not request.user.has_capability("assets.view"):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+        equipment = get_object_or_404(Equipment, pk=pk)
+        ct = ContentType.objects.get_for_model(Equipment)
+        attachments = Attachment.objects.filter(
+            content_type=ct, object_id=equipment.pk
+        ).order_by("-created_at")
+        rows = [{
+            "id": item.pk,
+            "kind": "attachment",
+            "equipment_id": equipment.pk,
+            "title": item.title or item.original_name,
+            "filename": item.original_name,
+            "category": item.category,
+            "size": item.size,
+            "url": f"/api/v1/mobile/documents/{item.pk}/fichier/",
+        } for item in attachments]
+        for control in equipment.controls.all().order_by("-performed_on", "-pk"):
+            if control.kind != EquipmentControl.Kind.VGP and not control.report_pdf:
+                continue
+            rows.append({
+                "id": control.pk,
+                "kind": "control",
+                "equipment_id": equipment.pk,
+                "title": f"{control.get_kind_display()} - {control.performed_on:%d/%m/%Y} - {control.get_result_display()}",
+                "filename": f"controle-{control.pk}.pdf",
+                "category": "report",
+                "size": 0,
+                "url": f"/api/v1/mobile/controles/{control.pk}/rapport/",
+            })
+        return Response({"results": rows, "next": None})
+
+
+class MobileEquipmentDocumentFileView(TenantAPIMixin, APIView):
+    """Document servi sous authentification Token, jamais un lien media public."""
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "options"]
+
+    def get(self, request, pk):
+        if not request.user.has_capability("assets.view"):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+        ct = ContentType.objects.get_for_model(Equipment)
+        item = get_object_or_404(Attachment, pk=pk, content_type=ct)
+        get_object_or_404(Equipment, pk=item.object_id)
+        from pathlib import Path
+        import mimetypes
+        file_type = mimetypes.guess_type(item.original_name)[0] or "application/octet-stream"
+        return FileResponse(item.file.open("rb"), as_attachment=True,
+                            filename=Path(item.original_name).name, content_type=file_type)
 
 
 class MobileControlPDFView(TenantAPIMixin, APIView):
