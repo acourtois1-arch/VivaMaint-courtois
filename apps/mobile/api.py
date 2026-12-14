@@ -363,6 +363,36 @@ class MobileVGPTemplatesView(TenantAPIMixin, APIView):
         return Response(TEMPLATES)
 
 
+class MobileMaintenanceHistoryView(TenantAPIMixin, APIView):
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "options"]
+
+    def get(self, request):
+        if not (request.user.has_capability("assets.view") or
+                request.user.has_capability("workorders.execute") or
+                request.user.has_capability("assets.manage")):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+        rows = EquipmentMaintenance.objects.select_related("equipment", "item").order_by("-performed_on", "-pk")
+        equipment = request.query_params.get("equipment")
+        if equipment:
+            if not equipment.isdigit():
+                return Response({"results": [], "next": None})
+            rows = rows.filter(equipment_id=int(equipment))
+        result = [{
+            "id": entry.pk, "equipment": entry.equipment_id,
+            "equipment_code": entry.equipment.code,
+            "kind": entry.kind, "kind_label": entry.get_kind_display(),
+            "performed_on": entry.performed_on.isoformat(),
+            "description": entry.description,
+            "meter_value": str(entry.meter_value) if entry.meter_value is not None else None,
+            "item": entry.item_id,
+            "item_reference": entry.item.reference if entry.item else "",
+            "quantity": str(entry.quantity) if entry.quantity is not None else None,
+            "technician_name": entry.technician_name,
+        } for entry in rows[:2000]]
+        return Response({"results": result, "next": None})
+
+
 class MobileControlPDFView(TenantAPIMixin, APIView):
     """PDF de controle lie a une fiche, tenant scoped et sans media public."""
     permission_classes = [IsAuthenticated]
