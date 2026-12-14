@@ -10085,3 +10085,6 @@ msgstr "Entry corrections"
 
 msgid "Maintenances réalisées"
 msgstr "Completed maintenance"
+
+msgid "periodicite en mois"
+msgstr "periodicity in months"
