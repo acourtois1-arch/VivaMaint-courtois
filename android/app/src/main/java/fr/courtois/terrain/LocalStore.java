@@ -36,6 +36,9 @@ public final class LocalStore extends SQLiteOpenHelper {
         if(oldVersion < 4) {
             db.execSQL("CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, body TEXT)");
         }
+        if(oldVersion < 5) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS maintenance (id INTEGER PRIMARY KEY, equipment_id INTEGER NOT NULL, body TEXT NOT NULL)");
+        }
     }
 
     private static void put(SQLiteDatabase db, String table, ContentValues cv) {
