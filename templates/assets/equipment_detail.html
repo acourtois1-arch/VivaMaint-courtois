@@ -82,6 +82,25 @@
       {% endfor %}
     </section>
     <section class="card-em">
+      <h2>Maintenance réalisée</h2>
+      {% for entry in maintenance_entries %}
+        <div class="py-2 border-bottom">
+          <div class="d-flex justify-content-between gap-2">
+            <strong>{{ entry.get_kind_display }}</strong>
+            <span class="muted small">{{ entry.performed_on|date:"d/m/Y" }}</span>
+          </div>
+          <div class="small">{{ entry.description|linebreaksbr }}</div>
+          <div class="small muted">
+            {% if entry.technician_name %}{{ entry.technician_name }}{% endif %}
+            {% if entry.meter_value is not None %} · Compteur {{ entry.meter_value }}{% endif %}
+            {% if entry.item %} · Pièce {{ entry.item.reference }} ({{ entry.quantity }}){% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="muted mb-0">Aucune maintenance enregistrée.</p>
+      {% endfor %}
+    </section>
+    <section class="card-em">
       <h2>{% translate "Sous-équipements" %}</h2>
       {% for child in children %}
         <div class="d-flex justify-content-between align-items-center py-1 gap-2">
