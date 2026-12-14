@@ -1,5 +1,17 @@
 # Courtois Terrain - Android 0.3.1-beta.1 (developpement)
 
+## Documents de machines (v0.4.1-beta.1)
+
+- Depuis la fiche machine, toucher **Documents**, puis **Actualiser la liste depuis le serveur** lors du premier acces.
+- Les notices, photos et rapports CT/VGP rattaches a la machine sont proposes.
+- Toucher un document : il est telecharge sous authentification HTTPS et ouvert avec un lecteur installe sur Android (PDF, photo, texte, DOCX).
+- Une fois telecharge, le fichier et son index sont disponibles hors connexion. Un fichier non telecharge n'est pas disponible sans reseau.
+- Les documents restent dans l'espace prive de l'application ; ils sont effaces en changeant de serveur ou en se deconnectant.
+- Les fichiers du serveur ne sont jamais exposes via des liens media publics : les endpoints doivent etre accessibles en HTTPS avec le jeton personnel.
+- La nouvelle fonction exige le serveur GMAO branche `feature/courtois-documents-admin` (API `/api/v1/mobile/equipements/<id>/documents/`).
+
+
+
 Application Android privee de terrain pour VivaMaint Courtois. Le code Android est dans `android/`. Le backend reste Django dans le meme fork.
 
 ## Etat actuel
