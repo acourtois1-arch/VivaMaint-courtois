@@ -112,13 +112,14 @@ class EquipmentControlForm(forms.ModelForm):
 
     class Meta:
         model = EquipmentControl
-        fields = ["kind", "template_code", "performed_on", "next_due_on",
+        fields = ["kind", "template_code", "checklist", "performed_on", "next_due_on",
                   "result", "inspector", "report_reference", "report_pdf", "notes"]
         widgets = {
             "performed_on": DateInput(),
             "next_due_on": DateInput(),
             "notes": forms.Textarea(attrs={"rows": 3}),
             "report_pdf": forms.ClearableFileInput(attrs={"accept": "application/pdf"}),
+            "checklist": forms.HiddenInput(),
         }
 
     def __init__(self, *args, **kwargs):
@@ -145,6 +146,7 @@ class EquipmentControlForm(forms.ModelForm):
             ):
                 self.add_error("result", _("Une VGP avec un point non satisfaisant ou non verifie ne peut pas etre classee conforme."))
         data["_checklist"] = checklist
+        data["checklist"] = checklist
         return data
 
     def save(self, commit=True):
