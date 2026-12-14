@@ -161,7 +161,18 @@ public class MainActivity extends AppCompatActivity {
     private EditText field(LinearLayout layout,String hint,boolean secret){
         EditText e=new EditText(this);e.setHint(hint);
         if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        layout.addView(e);return e;
+        e.setTextSize(15);
+        e.setPadding(dp(13),dp(10),dp(12),dp(10));
+        e.setMinimumHeight(dp(52));
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(Color.WHITE);
+        shape.setCornerRadius(dp(12));
+        shape.setStroke(dp(1),Color.rgb(197,215,234));
+        e.setBackground(shape);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,dp(5),0,dp(8));
+        layout.addView(e,lp);
+        return e;
     }
     private void message(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     private void background(Checked task,Runnable success){
@@ -555,7 +566,14 @@ public class MainActivity extends AppCompatActivity {
         layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(20),dp(10),dp(20),dp(15));
         EditText[] fields=new EditText[names.length];
         for(int i=0;i<names.length;i++){
-            fields[i]=field(layout,names[i],secret!=null&&secret[i]);
+            TextView label=new TextView(this);
+            label.setText(names[i]);
+            label.setTextColor(Color.rgb(8,45,87));
+            label.setTextSize(14);
+            label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            label.setPadding(dp(1),dp(7),0,0);
+            layout.addView(label);
+            fields[i]=field(layout,"Toucher pour choisir / saisir",secret!=null&&secret[i]);
             final EditText fieldValue=fields[i];
             String name=names[i];
             if(name.startsWith("Date (") || name.startsWith("Date du controle")){
@@ -749,8 +767,8 @@ public class MainActivity extends AppCompatActivity {
                     if(!values[2].matches("\\d{4}-\\d{2}-\\d{2}"))
                         throw new Exception("Echeance manuelle invalide");
                     x.put("next_due_on",values[2]);
-                }else if(values[1].isEmpty()){
-                    throw new Exception("Choisissez la periodicite (3, 6, 12, 24 mois ou Manuelle)");
+                }else if(values[1].isEmpty() || values[1].equals("Manuelle")){
+                    throw new Exception("Indiquez une date d'echeance manuelle ou choisissez 3, 6, 12 ou 24 mois");
                 }
                 if(kind.equals("vgp"))chooseVgpTemplate(x);
                 else if(kind.equals("ct"))askControlPhoto(x);
