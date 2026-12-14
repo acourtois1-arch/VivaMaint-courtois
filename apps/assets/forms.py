@@ -6,6 +6,7 @@ dans __init__, au moment de la requête : c'est ce qui garantit qu'elles ne
 contiennent que les données de l'entreprise courante.
 """
 import json
+import hashlib
 from django import forms
 from django.db.models import Q
 from django.utils import timezone
@@ -145,6 +146,15 @@ class EquipmentControlForm(forms.ModelForm):
     def save(self, commit=True):
         obj = super().save(commit=False)
         obj.checklist = self.cleaned_data.get("_checklist", {})
+        if self.files.get("report_pdf"):
+            digest = hashlib.sha256()
+            uploaded = self.files["report_pdf"]
+            for chunk in uploaded.chunks():
+                digest.update(chunk)
+            uploaded.seek(0)
+            obj.pdf_checksum = digest.hexdigest()
+        elif self.cleaned_data.get("report_pdf") is False:
+            obj.pdf_checksum = ""
         if commit:
             obj.full_clean()
             obj.save()
