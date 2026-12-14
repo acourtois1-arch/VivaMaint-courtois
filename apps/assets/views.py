@@ -389,6 +389,62 @@ def reading_create(request, meter_pk):
     return redirect(target)
 
 
+# --- Gestion administrative du cycle de vie des equipements -----------------------
+
+@login_required
+@require_POST
+def equipment_admin_action(request, pk, action):
+    from django.db import transaction
+    from django.db.models.deletion import Collector, ProtectedError, RestrictedError
+    from .corrections import require_correction_admin
+
+    _tenant_required(request)
+    require_correction_admin(request.user)
+    reason = (request.POST.get("reason") or "").strip()
+    if len(reason) < 5 or len(reason) > 500:
+        messages.error(request, "Indiquez un motif de 5 a 500 caracteres.")
+        return redirect("assets:equipment_detail", pk=pk)
+    with transaction.atomic():
+        equipment = get_object_or_404(Equipment.objects.select_for_update(), pk=pk)
+        if action == "retire":
+            previous = equipment.status
+            equipment.status = Equipment.Status.RETIRED
+            equipment.save(update_fields=["status", "updated_at"])
+            log_action(AuditLog.Action.UPDATE, request=request, obj=equipment,
+                       changes={"Statut": [previous, "retired"],
+                                "Motif de retrait du parc": ["", reason]})
+            messages.success(request, "Materiel retire du parc. Son historique est conserve.")
+            return redirect("assets:equipment_detail", pk=pk)
+        if action != "purge":
+            raise Http404
+        if request.POST.get("confirmation", "").strip() != equipment.code:
+            messages.error(request, "Saisissez exactement le code du materiel pour confirmer.")
+            return redirect("assets:equipment_detail", pk=pk)
+        content_type = ContentType.objects.get_for_model(Equipment)
+        if Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).exists() or equipment.photo:
+            messages.error(request, "Materiel avec documents ou photo : retirez-le du parc plutot que de le supprimer.")
+            return redirect("assets:equipment_detail", pk=pk)
+        collector = Collector(using=equipment._state.db or "default")
+        try:
+            collector.collect([equipment])
+        except (ProtectedError, RestrictedError):
+            messages.error(request, "Materiel deja utilise : suppression interdite. Utilisez « Retirer du parc ».")
+            return redirect("assets:equipment_detail", pk=pk)
+        has_dependencies = any(
+            model is not Equipment and objects
+            for model, objects in collector.data.items()
+        ) or bool(collector.fast_deletes)
+        if has_dependencies:
+            messages.error(request, "Des donnees liees existent. Seul un materiel vierge peut etre supprime.")
+            return redirect("assets:equipment_detail", pk=pk)
+        # Ecrire l'audit avant la suppression afin de conserver le code et son motif.
+        log_action(AuditLog.Action.DELETE, request=request, obj=equipment,
+                   changes={"Code": [equipment.code, ""], "Motif": [reason, ""]})
+        equipment.delete()
+    messages.success(request, "Materiel vierge supprime. Journal d'audit conserve.")
+    return redirect("assets:equipment_list")
+
+
 # --- Pièces jointes ----------------------------------------------------------------
 
 @login_required
