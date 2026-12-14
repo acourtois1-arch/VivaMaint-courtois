@@ -88,6 +88,32 @@ public final class LocalStore extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
 
+    public synchronized void putMovements(List<JSONObject> rows) throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try {
+            db.delete("movements",null,null);
+            for(JSONObject x:rows){
+                ContentValues cv=new ContentValues();
+                cv.put("id",x.getInt("id"));
+                cv.put("item_id",x.optInt("item"));
+                if(!x.isNull("equipment"))cv.put("equipment_id",x.optInt("equipment"));
+                cv.put("body",x.toString());
+                put(db,"movements",cv);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+
+    public synchronized List<JSONObject> movementHistory(int itemId) {
+        List<JSONObject> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery(
+            "SELECT body FROM movements WHERE item_id=? ORDER BY id DESC LIMIT 25",
+            new String[]{String.valueOf(itemId)})){
+            while(c.moveToNext())result.add(new JSONObject(c.getString(0)));
+        }catch(Exception ignored){}
+        return result;
+    }
+
     public synchronized JSONObject findEquipment(String query) {
         return find("SELECT body FROM equipment WHERE qr=? OR UPPER(code)=UPPER(?) LIMIT 1",query,query);
     }
