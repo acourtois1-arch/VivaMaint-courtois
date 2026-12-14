@@ -6,6 +6,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from apps.core.models import validate_attachment
+from .vgp_checklists import validate_checklist
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -228,6 +230,10 @@ class EquipmentControl(TenantScopedModel):
     inspector = models.CharField(_("organisme / controleur"), max_length=160, blank=True)
     report_reference = models.CharField(_("reference du rapport"), max_length=120, blank=True)
     notes = models.TextField(_("observations"), blank=True)
+    template_code = models.CharField(_("modele de grille VGP"), max_length=24, blank=True)
+    checklist = models.JSONField(_("reponses a la grille VGP"), default=dict, blank=True)
+    report_pdf = models.FileField(_("rapport PDF"), upload_to="control_reports/%Y/%m/",
+                                  blank=True, validators=[validate_attachment])
 
     class Meta:
         verbose_name = _("controle reglementaire")
@@ -237,6 +243,26 @@ class EquipmentControl(TenantScopedModel):
 
     def clean(self):
         self.check_same_tenant(equipment=self.equipment if self.equipment_id else None)
+        from django.core.exceptions import ValidationError as InputError
+        try:
+            validate_checklist(self.template_code, self.checklist)
+        except ValueError as exc:
+            raise InputError({"checklist": str(exc)}) from exc
+        if self.template_code and self.kind != self.Kind.VGP:
+            raise InputError({"template_code": "Une grille VGP ne concerne que les VGP."})
+        if self.report_pdf:
+            if not self.report_pdf.name.lower().endswith(".pdf"):
+                raise InputError({"report_pdf": "Le document doit etre au format PDF."})
+            size = getattr(self.report_pdf, "size", None)
+            if size is not None and size > 15 * 1024 * 1024:
+                raise InputError({"report_pdf": "Le PDF depasse 15 Mo."})
+            if not self.pk and hasattr(self.report_pdf, "file") and self.report_pdf.file:
+                file_obj = self.report_pdf.file
+                pos = file_obj.tell()
+                header = file_obj.read(5)
+                file_obj.seek(pos)
+                if header != b"%PDF-":
+                    raise InputError({"report_pdf": "Le fichier ne semble pas etre un PDF."})
 
     def __str__(self):
         return f"{self.equipment.code} - {self.get_kind_display()} - {self.performed_on}"
