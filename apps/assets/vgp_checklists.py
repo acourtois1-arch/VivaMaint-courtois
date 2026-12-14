@@ -177,3 +177,7 @@ def validate_checklist(template_code, checklist):
             raise ValueError("Resultat de l'essai invalide.")
         if len(str(entry.get("note", ""))) > 1000:
             raise ValueError("Observation trop longue.")
+        if template.get("dual_state") and (
+                entry.get("state") in {"NS", "NV"} or entry.get("test_state") in {"NS", "NV"}
+        ) and not str(entry.get("note", "")).strip():
+            raise ValueError("Observation obligatoire pour tout examen ou essai NS/NV.")
