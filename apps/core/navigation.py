@@ -47,6 +47,8 @@ def build_menu(user, entries, active_key):
     for entry in entries:
         if entry["capability"] and not user.has_capability(entry["capability"]):
             continue
+        if entry.get("admin_only") and not (user.role_id and user.role.code == "admin"):
+            continue
         if entry.get("technician_only") and not _is_technician(user):
             continue
         if entry.get("onprem_only") and settings.DEPLOYMENT_MODE != "onprem":
