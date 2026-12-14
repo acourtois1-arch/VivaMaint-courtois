@@ -33,9 +33,12 @@ def _reason(reason):
 def cancel_maintenance(maintenance_id, *, user, reason, request=None):
     require_correction_admin(user)
     reason = _reason(reason)
-    entry = EquipmentMaintenance.objects.select_for_update().select_related(
-        "equipment", "stock_movement", "item",
-    ).get(pk=maintenance_id)
+    try:
+        entry = EquipmentMaintenance.objects.select_for_update().select_related(
+            "equipment", "stock_movement", "item",
+        ).get(pk=maintenance_id)
+    except EquipmentMaintenance.DoesNotExist as exc:
+        raise PermissionDenied from exc
     if entry.tenant_id != user.tenant_id:
         raise PermissionDenied
     if entry.cancelled_at:
