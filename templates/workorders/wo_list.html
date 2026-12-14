@@ -6,6 +6,8 @@
     <p class="sub">{% if new_requests %}<a href="{% url 'workorders:request_list' %}">{% blocktranslate count n=new_requests %}{{ n }} nouvelle demande à traiter{% plural %}{{ n }} nouvelles demandes à traiter{% endblocktranslate %}</a>{% else %}{% translate "Suivi de toutes les interventions." %}{% endif %}</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'workorders:quick_maintenance' %}">Maintenances réalisées</a>
+    {% if user.role.code == "admin" %}<a class="btn btn-outline-danger" href="{% url 'workorders:correction_list' %}">Corrections administrateur</a>{% endif %}
     <a class="btn btn-outline-secondary" href="{% url 'workorders:wo_export' %}?{{ request.GET.urlencode }}">{% icon "download" %} {% translate "Excel" %}</a>
     {% if user|can:"workorders.manage" or user|can:"workorders.create_direct" %}<a class="btn btn-primary" href="{% url 'workorders:wo_create' %}">{% icon "plus" %} {% translate "Nouvel OT" %}</a>{% endif %}
   </div>

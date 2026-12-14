@@ -82,7 +82,8 @@
       {% endfor %}
     </section>
     <section class="card-em">
-      <h2>Maintenance réalisée</h2>
+      <div class="d-flex justify-content-between align-items-center gap-2"><h2>Maintenance réalisée</h2>
+      <a class="small" href="{% url 'workorders:quick_maintenance' %}?q={{ equipment.code|urlencode }}">Voir les interventions</a></div>
       {% for entry in maintenance_entries %}
         <div class="py-2 border-bottom">
           <div class="d-flex justify-content-between gap-2">
@@ -165,6 +166,21 @@
 </div>
 
 {% elif tab == "interventions" %}
+<section class="card-em mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2>Maintenances réalisées depuis le terrain</h2>
+    <a href="{% url 'workorders:quick_maintenance' %}?q={{ equipment.code|urlencode }}" class="small">Toutes les maintenances</a>
+  </div>
+  {% for entry in maintenance_entries %}
+    <div class="py-2 border-bottom">
+      <strong>{{ entry.get_kind_display }}</strong> · {{ entry.performed_on|date:"d/m/Y" }}
+      <div>{{ entry.description|linebreaksbr }}</div>
+      {% if entry.item %}<span class="small muted">Pièce : {{ entry.item.reference }} × {{ entry.quantity }}</span>{% endif %}
+    </div>
+  {% empty %}
+    <p class="muted">Aucune maintenance rapide enregistrée.</p>
+  {% endfor %}
+</section>
 {% if interventions %}
 <div class="table-wrap">
   <table class="table-em">

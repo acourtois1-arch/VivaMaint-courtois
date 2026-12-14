@@ -298,6 +298,12 @@ class EquipmentMaintenance(TenantScopedModel):
     quantity = models.DecimalField(_("quantite de piece"), max_digits=12, decimal_places=3, null=True, blank=True)
     stock_movement = models.ForeignKey("inventory.StockMovement", on_delete=models.PROTECT, related_name="+", null=True, blank=True)
     technician_name = models.CharField(_("intervenant"), max_length=160, blank=True)
+    cancelled_at = models.DateTimeField(_("annule le"), null=True, blank=True, editable=False)
+    cancelled_by = models.ForeignKey("accounts.User", null=True, blank=True, editable=False,
+                                     on_delete=models.SET_NULL, related_name="+")
+    cancellation_reason = models.CharField(_("motif d'annulation"), max_length=500, blank=True)
+    reversal_movement = models.ForeignKey("inventory.StockMovement", on_delete=models.PROTECT,
+                                         related_name="+", null=True, blank=True)
 
     class Meta:
         ordering = ["-performed_on", "-pk"]
@@ -362,6 +368,10 @@ class MeterReading(TenantScopedModel):
     value = models.DecimalField(_("valeur"), max_digits=14, decimal_places=2)
     source = models.CharField(_("origine"), max_length=20, choices=Source.choices, default=Source.MANUAL)
     note = models.CharField(_("commentaire"), max_length=200, blank=True)
+    cancelled_at = models.DateTimeField(_("annule le"), null=True, blank=True, editable=False)
+    cancelled_by = models.ForeignKey("accounts.User", null=True, blank=True, editable=False,
+                                     on_delete=models.SET_NULL, related_name="+")
+    cancellation_reason = models.CharField(_("motif d'annulation"), max_length=500, blank=True)
 
     class Meta:
         verbose_name = _("relevé de compteur")

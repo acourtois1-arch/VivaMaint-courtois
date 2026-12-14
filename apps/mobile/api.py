@@ -403,7 +403,7 @@ class MobileMaintenanceHistoryView(TenantAPIMixin, APIView):
                 request.user.has_capability("workorders.execute") or
                 request.user.has_capability("assets.manage")):
             return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
-        rows = EquipmentMaintenance.objects.select_related("equipment", "item").order_by("-performed_on", "-pk")
+        rows = EquipmentMaintenance.objects.filter(cancelled_at__isnull=True).select_related("equipment", "item").order_by("-performed_on", "-pk")
         equipment = request.query_params.get("equipment")
         if equipment:
             if not equipment.isdigit():

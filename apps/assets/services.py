@@ -33,8 +33,8 @@ def record_reading(meter, value, *, reading_at=None, user=None, source=MeterRead
 
     meter = Meter.objects.select_for_update().get(pk=meter.pk)
     if meter.is_cumulative:
-        previous = meter.readings.filter(reading_at__lte=reading_at).order_by("-reading_at").first()
-        following = meter.readings.filter(reading_at__gt=reading_at).order_by("reading_at").first()
+        previous = meter.readings.filter(cancelled_at__isnull=True, reading_at__lte=reading_at).order_by("-reading_at").first()
+        following = meter.readings.filter(cancelled_at__isnull=True, reading_at__gt=reading_at).order_by("reading_at").first()
         if previous is not None and value < previous.value:
             raise ValidationError(
                 _("Valeur inférieure au relevé du %(date)s (%(value)s). Un compteur cumulatif ne diminue pas.")

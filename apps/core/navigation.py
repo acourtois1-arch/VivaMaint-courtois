@@ -12,6 +12,7 @@ NAVIGATION = [
     {"key": "my_orders", "label": _("Mes interventions"), "icon": "user", "url_name": "workorders:my_work_orders", "capability": "workorders.execute", "technician_only": True},
     {"key": "requests", "label": _("Demandes"), "icon": "inbox", "url_name": "workorders:request_list", "capability": "requests.create"},
     {"key": "work_orders", "label": _("Ordres de travail"), "icon": "wrench", "url_name": "workorders:wo_list", "capability": "workorders.view"},
+    {"key": "quick_maintenance", "label": _("Maintenances réalisées"), "icon": "history", "url_name": "workorders:quick_maintenance", "capability": "workorders.view"},
     {"key": "planning", "label": _("Planning"), "icon": "calendar", "url_name": "preventive:planning", "capability": "workorders.view"},
     {"key": "preventive", "label": _("Préventif"), "icon": "repeat", "url_name": "preventive:plan_list", "capability": "preventive.view"},
     {"key": "condition", "label": _("Conditionnel"), "icon": "pulse", "url_name": "condition:overview", "capability": "condition.view"},
@@ -30,6 +31,7 @@ SETTINGS_NAVIGATION = [
     {"key": "failure_codes", "label": _("Codes de défaillance"), "icon": "tag", "url_name": "workorders:failure_codes", "capability": "workorders.manage"},
     {"key": "imports", "label": _("Imports de données"), "icon": "upload", "url_name": "imports:home", "capability": "imports.run"},
     {"key": "audit", "label": _("Journal d'activité"), "icon": "history", "url_name": "accounts:audit_list", "capability": "audit.view"},
+    {"key": "corrections", "label": _("Corrections de saisie"), "icon": "edit", "url_name": "workorders:correction_list", "capability": "settings.manage", "admin_only": True},
     {"key": "backups", "label": _("Sauvegardes"), "icon": "download", "url_name": "core:backups", "capability": "settings.manage", "onprem_only": True},
 ]
 
@@ -44,6 +46,8 @@ def build_menu(user, entries, active_key):
     menu = []
     for entry in entries:
         if entry["capability"] and not user.has_capability(entry["capability"]):
+            continue
+        if entry.get("admin_only") and not (user.role_id and user.role.code == "admin"):
             continue
         if entry.get("technician_only") and not _is_technician(user):
             continue

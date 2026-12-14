@@ -10076,3 +10076,12 @@ msgstr "Select a part and a positive quantity."
 
 msgid "La quantite de la piece est obligatoire."
 msgstr "Part quantity is required."
+
+msgid "annule le"
+msgstr "cancelled on"
+
+msgid "Corrections de saisie"
+msgstr "Entry corrections"
+
+msgid "Maintenances réalisées"
+msgstr "Completed maintenance"
