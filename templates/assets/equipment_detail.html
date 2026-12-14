@@ -354,4 +354,30 @@
   </table>
 </div>
 {% endif %}
+
+{% if user.role.code == "admin" %}
+<section class="card-em mt-4">
+  <h2>Administration du matériel</h2>
+  <p class="small muted">Le retrait du parc conserve les VGP, les interventions, les relevés et les documents. La suppression définitive est réservée aux matériels vierges sans historique.</p>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'retire' %}">
+        {% csrf_token %}
+        <label class="form-label" for="retire-reason">Motif de retrait du parc</label>
+        <input id="retire-reason" class="form-control mb-2" name="reason" minlength="5" maxlength="500" required placeholder="Ex. matériel vendu, doublon">
+        <button type="submit" class="btn btn-outline-warning" data-confirm="Retirer ce matériel du parc tout en conservant son historique ?">Retirer du parc</button>
+      </form>
+    </div>
+    <div class="col-md-6">
+      <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'purge' %}">
+        {% csrf_token %}
+        <label class="form-label" for="delete-code">Suppression définitive — code à recopier</label>
+        <input id="delete-code" class="form-control mb-2" name="confirmation" required placeholder="{{ equipment.code }}">
+        <input class="form-control mb-2" name="reason" minlength="5" maxlength="500" required placeholder="Motif de suppression">
+        <button type="submit" class="btn btn-outline-danger" data-confirm="Suppression définitive de ce matériel vierge ? Cette action est irréversible.">Supprimer définitivement</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endif %}
 {% endblock %}
