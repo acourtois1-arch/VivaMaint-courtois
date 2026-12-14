@@ -162,7 +162,7 @@ public final class LocalStore extends SQLiteOpenHelper {
             while(c.moveToNext()){
                 JSONObject x=new JSONObject();x.put("operation_id",c.getString(0));
                 x.put("kind",c.getString(1));x.put("payload",new JSONObject(c.getString(2)));
-                x.put("last_error",c.getString(3));rows.add(x);
+                x.put("last_error",c.getString(3));x.put("attachment_path",c.getString(4));rows.add(x);
             }
         }catch(Exception ignored){}
         return rows;
