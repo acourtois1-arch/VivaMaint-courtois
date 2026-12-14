@@ -78,6 +78,57 @@ TEMPLATES = {
             ["essais", "Essais de fonctionnement et de charge (si applicables)"],
         ],
     },
+    "grue_tour": {
+        "title": "Grue a tour a montage automatise - controle detaille",
+        "dual_state": True,
+        "items": [
+            ["installation_obstacles", "Obstacles fixes et zone d'installation", "Installation"],
+            ["installation_lignes", "Lignes electriques aeriennes", "Installation"],
+            ["installation_fouilles", "Fouilles ou talus a proximite", "Installation"],
+            ["installation_vent", "Dispositions hors service face au vent", "Installation"],
+            ["supports_assise", "Assise, calage et reaction aux appuis", "Chemin de roulement et supports"],
+            ["supports_voie", "Voie de roulement, fixations et niveau", "Chemin de roulement et supports"],
+            ["supports_ancrages", "Ancrages, amarrages et haubanages", "Chemin de roulement et supports"],
+            ["supports_terre", "Mise a la terre", "Chemin de roulement et supports"],
+            ["acces_conduite", "Acces au poste de conduite", "Acces"],
+            ["acces_entretien", "Acces pour entretien et verification", "Acces"],
+            ["charpente_chassis", "Chassis et assemblages", "Structure"],
+            ["charpente_stabilisateurs", "Stabilisateurs et calage", "Structure"],
+            ["charpente_mat", "Mats, fleche et contre-fleche", "Structure"],
+            ["charpente_lests", "Lests et plaques de derive", "Structure"],
+            ["charpente_verrouillage", "Dispositifs de blocage en position route", "Structure"],
+            ["energie_coupure", "Dispositif de separation generale", "Energie"],
+            ["energie_cables", "Equipements, canalisations et protection electrique", "Energie"],
+            ["energie_enrouleur", "Enrouleur d'alimentation", "Energie"],
+            ["eclairage_travail", "Eclairage de la zone de travail", "Eclairage"],
+            ["eclairage_entretien", "Eclairage des zones de maintenance", "Eclairage"],
+            ["poste_fixation", "Poste de conduite, fixations et plancher", "Poste de conduite"],
+            ["poste_protection", "Protection contre les chutes", "Poste de conduite"],
+            ["poste_visibilite", "Visibilite et eclairage", "Poste de conduite"],
+            ["commandes_marche", "Mise en marche, arret normal et selecteurs", "Commandes"],
+            ["commandes_neutre", "Retour au point neutre", "Commandes"],
+            ["commandes_urgence", "Arrets d'urgence accessibles", "Commandes"],
+            ["commandes_avertisseurs", "Avertisseurs, indicateurs", "Commandes"],
+            ["suspentes_cables", "Cables ou chaines de levage", "Suspentes et prehension"],
+            ["suspentes_attaches", "Attaches des suspentes", "Suspentes et prehension"],
+            ["suspentes_poulies", "Tambours, poulies, moufles", "Suspentes et prehension"],
+            ["suspentes_crochet", "Crochets et linguets", "Suspentes et prehension"],
+            ["mecanique_reducteurs", "Groupes moto-reducteurs et transmissions", "Mecanismes"],
+            ["mecanique_freins", "Freins du levage et des mouvements horizontaux", "Mecanismes"],
+            ["mecanique_vitesse", "Limitation de vitesse et immobilisation hors service", "Mecanismes"],
+            ["mecanique_protections", "Protections des organes mobiles", "Mecanismes"],
+            ["securite_course", "Limiteurs de course haute et hors course", "Securites"],
+            ["securite_charge", "Limiteur de charge et capacite", "Securites"],
+            ["securite_moment", "Limiteur de moment", "Securites"],
+            ["securite_girouette", "Mise en girouette", "Securites"],
+            ["securite_interference", "Zones interdites et interferences entre grues", "Securites"],
+            ["prescriptions_charges", "Tableau des charges et capacite affichee", "Prescriptions"],
+            ["prescriptions_notice", "Consignes de securite et notice d'instructions", "Prescriptions"],
+            ["prescriptions_conformite", "Identification, marquage et documents de conformite", "Prescriptions"],
+            ["essais_fonctionnement", "Essais des mouvements et des dispositifs de securite", "Essais"],
+            ["essais_charge", "Essais en charge selon mission et conditions", "Essais"],
+        ],
+    },
     "echafaudage": {
         "title": "Echafaudage",
         "items": [
@@ -113,11 +164,16 @@ def validate_checklist(template_code, checklist):
         raise ValueError("Modele de controle inconnu.")
     if not isinstance(checklist, dict):
         raise ValueError("Grille de controle invalide.")
-    ids = {x[0] for x in TEMPLATES[template_code]["items"]}
+    template = TEMPLATES[template_code]
+    ids = {x[0] for x in template["items"]}
     for key, entry in checklist.items():
         if key not in ids or not isinstance(entry, dict):
             raise ValueError("Point de controle non reconnu.")
         if entry.get("state") not in VALID_STATES:
             raise ValueError("Etat de controle non reconnu.")
+        if template.get("dual_state") and entry.get("test_state") not in VALID_STATES:
+            raise ValueError("Resultat de l'essai manquant ou invalide.")
+        if entry.get("test_state") and entry["test_state"] not in VALID_STATES:
+            raise ValueError("Resultat de l'essai invalide.")
         if len(str(entry.get("note", ""))) > 1000:
             raise ValueError("Observation trop longue.")
