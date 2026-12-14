@@ -10088,3 +10088,57 @@ msgstr "Completed maintenance"
 
 msgid "periodicite en mois"
 msgstr "periodicity in months"
+
+msgid "Échéances des contrôles"
+msgstr "Inspection deadlines"
+
+msgid "Autres contrôles"
+msgstr "Other inspections"
+
+msgid "Dernier contrôle enregistré par type et par équipement."
+msgstr "Latest recorded inspection for each type and piece of equipment."
+
+msgid "Type de contrôle"
+msgstr "Inspection type"
+
+msgid "Trier par échéance"
+msgstr "Sort by due date"
+
+msgid "Les plus proches d’abord"
+msgstr "Earliest first"
+
+msgid "Les plus éloignées d’abord"
+msgstr "Latest first"
+
+msgid "Inclure les équipements réformés"
+msgstr "Include retired equipment"
+
+msgid "Appliquer"
+msgstr "Apply"
+
+msgid "Échue"
+msgstr "Overdue"
+
+msgid "Dans les 30 jours"
+msgstr "Due within 30 days"
+
+msgid "Échéance non renseignée"
+msgstr "Due date unavailable"
+
+msgid "Aucun contrôle enregistré"
+msgstr "No inspection recorded"
+
+msgid "Aucun équipement pour ce filtre."
+msgstr "No equipment matches this filter."
+
+msgid "Précédente"
+msgstr "Previous"
+
+msgid "Suivante"
+msgstr "Next"
+
+msgid "Les rapports sont également accessibles dans l’onglet Documents."
+msgstr "Reports are also available on the Documents tab."
+
+msgid "Rapports de contrôle"
+msgstr "Inspection reports"
