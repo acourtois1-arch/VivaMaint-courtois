@@ -6,6 +6,11 @@ import apps.core.models
 class Migration(migrations.Migration):
     dependencies = [
         ("assets", "0004_fleet_controls"),
+        migrations.AddField(
+            model_name="equipmentcontrol",
+            name="pdf_checksum",
+            field=models.CharField(blank=True, editable=False, max_length=64, verbose_name="empreinte du PDF"),
+        ),
     ]
 
     operations = [
