@@ -125,6 +125,29 @@ public final class LocalStore extends SQLiteOpenHelper {
         return result;
     }
 
+    public synchronized void putMaintenance(List<JSONObject> rows)throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            db.delete("maintenance",null,null);
+            for(JSONObject x:rows){
+                ContentValues cv=new ContentValues();
+                cv.put("id",x.getInt("id"));cv.put("equipment_id",x.getInt("equipment"));
+                cv.put("body",x.toString());put(db,"maintenance",cv);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+
+    public synchronized List<JSONObject> maintenanceHistory(int equipmentId){
+        List<JSONObject> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery(
+            "SELECT body FROM maintenance WHERE equipment_id=? ORDER BY id DESC LIMIT 25",
+            new String[]{String.valueOf(equipmentId)})){
+            while(c.moveToNext())result.add(new JSONObject(c.getString(0)));
+        }catch(Exception ignored){}
+        return result;
+    }
+
     public synchronized void putTemplates(JSONObject templates) {
         ContentValues cv=new ContentValues();
         cv.put("name","vgp_templates");cv.put("body",templates.toString());
