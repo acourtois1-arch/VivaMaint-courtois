@@ -326,6 +326,10 @@ public class MainActivity extends AppCompatActivity {
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
         tile(action,"✓","CT / VGP","Verifier et joindre PDF",()->control(eq),false);
         sectionTitle("Historique des maintenances");
+        for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){
+            label("◷ EN ATTENTE • "+pending.optString("performed_on")+" • "+
+                  pending.optString("kind")+"\n"+pending.optString("description"));
+        }
         List<JSONObject> log=db.maintenanceHistory(eq.optInt("id"));
         if(log.isEmpty())label("Aucune operation connue dans le cache. Synchronisez pour actualiser.");
         for(JSONObject line:log){
