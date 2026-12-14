@@ -95,3 +95,23 @@ def test_admin_can_cancel_open_intervention_in_corrections(client, admin_a, equi
         wo.refresh_from_db()
         assert wo.status==WorkOrder.Status.CANCELLED
         assert wo.cancel_reason
+
+
+@pytest.mark.django_db
+def test_admin_can_delete_unused_blank_equipment_only(client, admin_a, tenant_a):
+    from apps.assets.models import EquipmentFamily, Location
+    with tenant_context(tenant_a):
+        family=EquipmentFamily.objects.create(code="TEMP-F",name="Temporaire")
+        location=Location.objects.create(code="TEMP-L",name="Chantier test",kind="site")
+        machine=Equipment.objects.create(code="A-SUPPRIMER",designation="Fiche creee par erreur",
+                                         family=family,location=location,created_by=admin_a)
+        identifier=machine.pk
+    client.force_login(admin_a)
+    url=reverse("assets:equipment_admin_action",args=[identifier,"purge"])
+    assert client.post(url,{"reason":"Erreur de creation","confirmation":"AUTRE-CODE"}).status_code==302
+    with tenant_context(tenant_a):
+        assert Equipment.objects.filter(pk=identifier).exists()
+    assert client.post(url,{"reason":"Erreur de creation","confirmation":"A-SUPPRIMER"}).status_code==302
+    with tenant_context(tenant_a):
+        assert not Equipment.objects.filter(pk=identifier).exists()
+    assert AuditLog.objects.filter(action=AuditLog.Action.DELETE,object_id=str(identifier)).exists()
