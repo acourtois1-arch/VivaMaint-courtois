@@ -100,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
         iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.4.0-beta.1");
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.4.1-beta.1");
         kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
         heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
@@ -227,7 +227,7 @@ public class MainActivity extends AppCompatActivity {
         });
         button("Voir la file d'attente",this::queue);
         sectionTitle("Application");
-        label("Courtois Terrain v0.3.0-beta.1 • HTTPS uniquement • mode hors connexion");
+        label("Courtois Terrain v0.4.1-beta.1 • HTTPS uniquement • mode hors connexion");
         button("Retour au tableau de bord",this::showHome);
     }
     private void serverSettings(){
