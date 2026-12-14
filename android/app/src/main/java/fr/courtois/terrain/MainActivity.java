@@ -1,6 +1,10 @@
 package fr.courtois.terrain;
 
 import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.ImageView;
 import android.content.Intent;
 import android.text.InputType;
 import android.view.View;
@@ -45,16 +49,43 @@ public class MainActivity extends AppCompatActivity {
 
     private void page(String title){
         ScrollView scroll=new ScrollView(this);
-        body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(26,24,26,30);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(Color.rgb(244,247,251));
+        body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(28,26,28,40);
         scroll.addView(body);setContentView(scroll);
-        heading=new TextView(this);heading.setText(title);heading.setTextSize(25);heading.setPadding(0,0,0,18);
-        body.addView(heading);
+        LinearLayout banner=new LinearLayout(this);banner.setOrientation(LinearLayout.HORIZONTAL);
+        banner.setGravity(android.view.Gravity.CENTER_VERTICAL);banner.setPadding(18,18,18,18);
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(8,45,87),Color.rgb(7,101,186)});
+        bg.setCornerRadius(28);banner.setBackground(bg);
+        ImageView emblem=new ImageView(this);
+        emblem.setImageResource(R.drawable.courtois_icon);
+        LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
+        iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
+        LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.2.0-beta.1");
+        kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
+        heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
+        labels.addView(heading);banner.addView(labels);
+        LinearLayout.LayoutParams bannerParams=new LinearLayout.LayoutParams(-1,-2);
+        bannerParams.setMargins(0,0,0,20);body.addView(banner,bannerParams);
     }
     private void label(String text){
-        TextView t=new TextView(this);t.setText(text);t.setTextSize(16);t.setPadding(0,10,0,10);body.addView(t);
+        TextView t=new TextView(this);t.setText(text);t.setTextSize(15);
+        t.setTextColor(Color.rgb(22,52,84));t.setPadding(18,14,18,14);
+        GradientDrawable card=new GradientDrawable();card.setColor(Color.WHITE);
+        card.setCornerRadius(16);card.setStroke(1,Color.rgb(221,231,242));
+        t.setBackground(card);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,0,0,9);body.addView(t,lp);
     }
     private void button(String text,Runnable action){
-        Button b=new Button(this);b.setText(text);body.addView(b);b.setOnClickListener(v->action.run());
+        Button b=new Button(this);b.setText(text);
+        b.setAllCaps(false);b.setTextSize(16);b.setTextColor(Color.rgb(8,45,87));
+        b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,3,0,6);body.addView(b,lp);b.setOnClickListener(v->action.run());
     }
     private EditText field(LinearLayout layout,String hint,boolean secret){
         EditText e=new EditText(this);e.setHint(hint);
@@ -208,8 +239,17 @@ public class MainActivity extends AppCompatActivity {
             JSONObject line=stock.optJSONObject(i);if(line!=null)label(
                 line.optString("warehouse_name")+" : "+line.optString("quantity")+" - Casier "+line.optString("bin_location"));
         }
-        button("Sortie magasin",()->stock(item,false));
+        button("Sortie magasin pour un vehicule / engin",()->stock(item,false));
         button("Entree magasin",()->stock(item,true));
+        List<JSONObject> moves=db.movementHistory(item.optInt("id"));
+        if(!moves.isEmpty())label("Historique des mouvements (derniere synchronisation)");
+        for(JSONObject movement:moves){
+            String date=movement.optString("moved_at");
+            if(date.length()>10)date=date.substring(0,10);
+            label(date+"   "+movement.optString("kind")+"   "+movement.optString("quantity")+
+                    "   "+movement.optString("warehouse_code")+
+                    (movement.isNull("equipment")?"":"  → "+movement.optString("equipment_code")));
+        }
         button("Retour",this::showHome);
     }
     private void form(String title,String[] names,boolean[] secret,FormSubmit submit){
@@ -271,18 +311,45 @@ public class MainActivity extends AppCompatActivity {
         String[] names=new String[warehouses.size()];
         for(int i=0;i<names.length;i++)names[i]=warehouses.get(i).optString("code");
         new AlertDialog.Builder(this).setTitle("Choisir un magasin")
-                .setItems(names,(d,which)->form(receipt?"Entree en stock":"Sortie de stock",
-                    receipt?new String[]{"Quantite","Prix unitaire","Bon de livraison"}:new String[]{"Quantite","Motif obligatoire"},
-                    null,values->{
-                        if(Double.parseDouble(values[0])<=0)throw new Exception("Quantite positive obligatoire");
-                        JSONObject x=new JSONObject();x.put("item_id",item.getInt("id"));
-                        x.put("warehouse_id",warehouses.get(which).getInt("id"));
-                        x.put("quantity",values[0]);
-                        if(receipt){x.put("unit_cost",values[1]);x.put("document",values[2]);}
-                        else{x.put("reason",values[1]);if(values[1].isEmpty())throw new Exception("Motif obligatoire");}
-                        db.enqueue(receipt?"stock.receive":"stock.issue",x);
-                        SyncWorker.enqueue(this);message("Mouvement en attente");
-                    })).show();
+                .setItems(names,(d,which)->{
+                    if(receipt) {
+                        stockForm(item,warehouses.get(which),true,null);
+                    } else {
+                        List<JSONObject> equipments=db.list("equipment",10000);
+                        String[] equipmentsNames=new String[equipments.size()+1];
+                        equipmentsNames[0]="Consommation generale (sans equipement)";
+                        for(int i=0;i<equipments.size();i++)equipmentsNames[i+1]=labelOf(equipments.get(i),true);
+                        new AlertDialog.Builder(this)
+                                .setTitle("Affecter la sortie a un materiel")
+                                .setItems(equipmentsNames,(dialog,index)->stockForm(item,warehouses.get(which),
+                                        false,index==0?null:equipments.get(index-1)))
+                                .setNegativeButton("Annuler",null).show();
+                    }
+                }).show();
+    }
+
+    private void stockForm(JSONObject item,JSONObject warehouse,boolean receipt,JSONObject equipment){
+        form(receipt?"Entree de stock":"Sortie de stock",
+                receipt?new String[]{"Quantite","Prix unitaire","Bon de livraison"}:
+                        new String[]{"Quantite","Motif de la sortie"},null,values->{
+                    if(new java.math.BigDecimal(values[0]).compareTo(java.math.BigDecimal.ZERO)<=0)
+                        throw new Exception("Quantite positive obligatoire");
+                    JSONObject x=new JSONObject();
+                    x.put("item_id",item.getInt("id"));
+                    x.put("warehouse_id",warehouse.getInt("id"));
+                    x.put("quantity",values[0]);
+                    if(receipt) {
+                        if(values[1].isEmpty())throw new Exception("Prix unitaire obligatoire");
+                        x.put("unit_cost",values[1]);x.put("document",values[2]);
+                    }else{
+                        if(values[1].isEmpty())throw new Exception("Motif obligatoire");
+                        x.put("reason",values[1]);
+                        if(equipment!=null)x.put("equipment_id",equipment.getInt("id"));
+                    }
+                    db.enqueue(receipt?"stock.receive":"stock.issue",x);
+                    SyncWorker.enqueue(this);
+                    message("Mouvement conserve en local jusqu'a confirmation serveur");
+                });
     }
     private void queue(){
         page("Operations en attente");
