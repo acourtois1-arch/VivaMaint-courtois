@@ -556,23 +556,24 @@ public class MainActivity extends AppCompatActivity {
         EditText[] fields=new EditText[names.length];
         for(int i=0;i<names.length;i++){
             fields[i]=field(layout,names[i],secret!=null&&secret[i]);
+            final EditText fieldValue=fields[i];
             String name=names[i];
             if(name.startsWith("Date (") || name.startsWith("Date du controle")){
                 fields[i].setText(new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.FRANCE).format(new Date()));
-                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fields[i]));
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fieldValue));
             }else if(name.startsWith("Prochaine echeance manuelle")){
-                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fields[i]));
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fieldValue));
             }else if(name.startsWith("Reference de piece")){
-                fields[i].setFocusable(false);fields[i].setOnClickListener(v->selectCachedArticle(fields[i]));
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->selectCachedArticle(fieldValue));
             }else if(name.equals("Code magasin")){
-                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseWarehouse(fields[i]));
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseWarehouse(fieldValue));
             }else if(name.startsWith("Resultat du controle")){
                 fields[i].setFocusable(false);
-                fields[i].setOnClickListener(v->chooseValue(fields[i],"Resultat",
+                fields[i].setOnClickListener(v->chooseValue(fieldValue,"Resultat",
                     new String[]{"Conforme","Avec observations","Non conforme"}));
             }else if(name.startsWith("Periodicite")){
                 fields[i].setFocusable(false);
-                fields[i].setOnClickListener(v->chooseValue(fields[i],"Prochaine verification",
+                fields[i].setOnClickListener(v->chooseValue(fieldValue,"Prochaine verification",
                     new String[]{"3 mois","6 mois","12 mois","24 mois","Manuelle"}));
             }
         }
