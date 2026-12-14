@@ -10037,3 +10037,42 @@ msgstr "VGP checklist template"
 
 msgid "Une VGP avec un point non satisfaisant ou non verifie ne peut pas etre classee conforme."
 msgstr "A VGP with an unsatisfactory or uninspected point cannot be marked compliant."
+
+msgid "Vidange / lubrification"
+msgstr "Oil change / lubrication"
+
+msgid "Filtre"
+msgstr "Filter"
+
+msgid "Remplacement de piece"
+msgstr "Part replacement"
+
+msgid "Inspection / entretien"
+msgstr "Inspection / servicing"
+
+msgid "Reparation"
+msgstr "Repair"
+
+msgid "type de maintenance"
+msgstr "Maintenance type"
+
+msgid "date d'intervention"
+msgstr "Date of service"
+
+msgid "travaux realises"
+msgstr "Work performed"
+
+msgid "compteur au moment du travail"
+msgstr "Meter reading at service"
+
+msgid "quantite de piece"
+msgstr "Part quantity"
+
+msgid "intervenant"
+msgstr "Technician"
+
+msgid "Selectionnez une piece et une quantite positive."
+msgstr "Select a part and a positive quantity."
+
+msgid "La quantite de la piece est obligatoire."
+msgstr "Part quantity is required."
