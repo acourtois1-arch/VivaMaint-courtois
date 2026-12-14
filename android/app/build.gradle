@@ -14,6 +14,13 @@ android {
         versionName '0.3.0-beta.1'
     }
 
+    buildTypes {
+        debug {
+            // Installer la beta a cote de la v0.2 sans desinstaller l'application qui fonctionne.
+            applicationIdSuffix '.beta'
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
