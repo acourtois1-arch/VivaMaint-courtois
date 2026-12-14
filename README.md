@@ -2,6 +2,9 @@
 
 **English** | [Français](README.fr.md)
 
+**Courtois 0.5.0** is available on [`release/0.5.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.5.0).
+See the [Courtois installation instructions](README.fr.md#édition-courtois-050).
+
 *"The functional power of a professional CMMS, with the ease of use of a modern application."*
 
 **Version 1.1.1** · free software under the **AGPL-3.0** license · © 2026 Jamil KHALFALLAH and contributors · a [JugurthaSoft](https://jugurthasoft.com) product

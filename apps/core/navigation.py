@@ -20,6 +20,7 @@ NAVIGATION = [
     {"key": "kpi", "label": _("Indicateurs"), "icon": "gauge", "url_name": "kpi:indicators", "capability": "kpi.view"},
     {"key": "finance", "label": _("Coûts et budget"), "icon": "wallet", "url_name": "finance:costs", "capability": "costs.view"},
     {"key": "equipment", "label": _("Équipements"), "icon": "equipment", "url_name": "assets:equipment_list", "capability": "assets.view"},
+    {"key": "control_deadlines", "label": _("Échéances des contrôles"), "icon": "calendar", "url_name": "assets:control_deadlines", "capability": "assets.view"},
     {"key": "locations", "label": _("Localisations"), "icon": "location", "url_name": "assets:location_tree", "capability": "assets.view"},
     {"key": "workforce", "label": _("Équipes"), "icon": "users", "url_name": "workforce:technician_list", "capability": "workforce.view"},
 ]

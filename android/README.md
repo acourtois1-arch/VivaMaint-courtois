@@ -1,6 +1,6 @@
-# Courtois Terrain - Android 0.3.1-beta.1 (developpement)
+# Courtois Terrain - Android 0.5.0
 
-## Documents de machines (v0.4.1-beta.1)
+## Documents de machines
 
 - Depuis la fiche machine, toucher **Documents**, puis **Actualiser la liste depuis le serveur** lors du premier acces.
 - Les notices, photos et rapports CT/VGP rattaches a la machine sont proposes.
@@ -8,7 +8,7 @@
 - Une fois telecharge, le fichier et son index sont disponibles hors connexion. Un fichier non telecharge n'est pas disponible sans reseau.
 - Les documents restent dans l'espace prive de l'application ; ils sont effaces en changeant de serveur ou en se deconnectant.
 - Les fichiers du serveur ne sont jamais exposes via des liens media publics : les endpoints doivent etre accessibles en HTTPS avec le jeton personnel.
-- La nouvelle fonction exige le serveur GMAO branche `feature/courtois-documents-admin` (API `/api/v1/mobile/equipements/<id>/documents/`).
+- Version serveur recommandée : Courtois 0.5.0, branche `release/0.5.0` (API `/api/v1/mobile/equipements/<id>/documents/`).
 
 
 
@@ -38,7 +38,6 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 
 ## Limites de cette beta
 
-- Cette version synchronise les PDF de rapports CT depuis le telephone, mais ne telecharge pas encore les documents et PDF dans le cache hors connexion.
 - Les PDF VGP sont generes sur le serveur et ne sont pas des certificats reglementaires automatiques.
 - Les modifications completes du materiel, la gestion detaillee des ordres de travail et les inventaires mobiles restent a developper.
 - Le serveur utilise un jeton DRF commun par utilisateur; sa revocation affecte tous ses appareils.
@@ -47,7 +46,6 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 - Les trames VGP sont des aides de saisie par categorie inspirees de rapports fournis; la competence du verificateur, les essais et l'exhaustivite reglementaire sont a valider.
 - Le paquet produit par GitHub Actions est un **debug APK de test** et non un APK final de production signe par une cle privee durable.
 - La beta Android utilise l'identifiant `fr.courtois.terrain.beta` : installation a cote de v0.2, cache et authentification independants. Elle ne modifie pas les donnees locales de la v0.2.
-- Le serveur doit disposer de la branche v0.3 et de sa migration avant connexion de la beta.
 
 ## Compilation sous Windows (double-clic)
 
@@ -70,7 +68,7 @@ En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du 
 
 ## Compilation
 
-GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.3.1-beta.1-debug`.
+GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.5.0-debug`.
 
 En local (SDK Android 35, JDK 17, Gradle 8.9) :
 

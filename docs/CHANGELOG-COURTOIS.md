@@ -1,5 +1,13 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.5.0 — Documents et échéances des contrôles
+
+- Les routes Documents sont reprises dans une version serveur identifiable. Le script de mise à jour vérifie leur présence dans le conteneur après reconstruction.
+- Sur le web, les rapports CT/VGP disponibles figurent aussi dans **Documents** sur la fiche équipement.
+- Le menu **Échéances des contrôles** affiche, par équipement, le dernier CT, la dernière VGP et le dernier autre contrôle. Filtrer par type et trier par échéance. Les dates absentes restent visibles.
+- Android indique quoi vérifier lorsqu’une actualisation des documents renvoie HTTP 404. Le serveur et l’APK affichent 0.5.0.
+- Aucune migration de base de données supplémentaire. Les données, fichiers joints et réglages HTTPS existants sont conservés lors d’une mise à jour.
+
 ## 0.4.1-beta.1 - Documents mobiles et corrections administrateur
 
 - Une action **Documents** dans la fiche machine Android donne acces aux notices, fichiers joints et rapports VGP/CT du serveur.

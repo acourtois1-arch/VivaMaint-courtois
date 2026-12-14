@@ -2,6 +2,24 @@
 
 [English](README.md) | **Français**
 
+## Édition Courtois 0.5.0
+
+Pour installer cette version, utiliser la branche [`release/0.5.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.5.0).
+Les développements Courtois sont regroupés sur `main`. Les branches `feature/` retracent les étapes précédentes.
+
+Pour mettre à jour le serveur, travailler dans le dossier Docker existant, avec son fichier `.env` et ses volumes.
+Si le dossier est déjà sur `feature/courtois-documents-admin`, le script ci-dessous récupère aussi la 0.5.0 sur cette branche.
+Pour une copie Git sans modifications locales, on peut passer à la branche de version avec
+`git fetch origin && git switch release/0.5.0`.
+
+```bash
+sh scripts/update.sh
+```
+
+Le script sauvegarde les données, reconstruit les conteneurs et vérifie que la route Documents est présente.
+Dans VivaMaint, **À propos** doit afficher **Courtois 0.5.0**. Android continue à utiliser l’URL HTTPS du serveur sur le port 443.
+[Historique des versions Courtois](docs/CHANGELOG-COURTOIS.md).
+
 « La puissance fonctionnelle d'une GMAO professionnelle, avec la simplicité d'utilisation d'une application moderne. »
 
 **Version 1.1.1** · logiciel libre sous licence **AGPL-3.0** · © 2026 Jamil KHALFALLAH et contributeurs · un logiciel [JugurthaSoft](https://jugurthasoft.com)

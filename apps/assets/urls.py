@@ -6,6 +6,7 @@ app_name = "assets"
 
 urlpatterns = [
     path("", views.EquipmentListView.as_view(), name="equipment_list"),
+    path("echeances/", views.ControlDeadlinesView.as_view(), name="control_deadlines"),
     path("export.xlsx", views.EquipmentExportView.as_view(), name="equipment_export"),
     path("<int:pk>/fiche.pdf", views.equipment_pdf, name="equipment_pdf"),
     path("etiquettes-qr/", views.equipment_qr_labels, name="equipment_qr_labels"),

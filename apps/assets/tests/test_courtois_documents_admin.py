@@ -6,6 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.authtoken.models import Token
 
 from apps.assets.models import Equipment, EquipmentControl
 from apps.core.models import Attachment, AuditLog
@@ -28,17 +29,23 @@ def test_machine_documents_authentication_scoping_and_download(client, admin_a, 
             performed_on=date(2026, 12, 14), result=EquipmentControl.Result.OBSERVATIONS,
             inspector="Controleur interne", created_by=admin_a,
         )
-    listing=reverse("api-mobile-documents",kwargs={"pk":equipment_a.pk})
-    download=reverse("api-mobile-document-file",kwargs={"pk":notice.pk})
-    assert client.get(listing).status_code in (401,403)
-    client.force_login(admin_a)
-    result=client.get(listing)
+    listing = f"/api/v1/mobile/equipements/{equipment_a.pk}/documents/"
+    download = f"/api/v1/mobile/documents/{notice.pk}/fichier/"
+    assert client.get(listing).status_code in (401, 403)
+    token = Token.objects.create(user=admin_a)
+    result = client.get(listing, HTTP_AUTHORIZATION=f"Token {token.key}")
     assert result.status_code==200,result.content
     names=[row["title"] for row in result.json()["results"]]
     assert "Notice technique" in names
     assert any("Verification" in name or "VGP" in name or "périodique" in name for name in names)
-    assert client.get(download).status_code==200
-    assert client.get(reverse("api-mobile-control-pdf",kwargs={"pk":vgp.pk})).status_code==200
+    assert client.get(download, HTTP_AUTHORIZATION=f"Token {token.key}").status_code == 200
+    report_path = f"/api/v1/mobile/controles/{vgp.pk}/rapport/"
+    assert client.get(report_path, HTTP_AUTHORIZATION=f"Token {token.key}").status_code == 200
+
+    client.force_login(admin_a)
+    web_report = reverse("assets:equipment_control_pdf", kwargs={"pk": vgp.pk})
+    assert web_report in client.get(f"{equipment_a.get_absolute_url()}?onglet=documents").content.decode()
+
     client.force_login(admin_b)
     assert client.get(listing).status_code==404
     assert client.get(download).status_code==404
