@@ -20,6 +20,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.GridLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -94,7 +95,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
         iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.2.0-beta.1");
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.3.0-beta.1");
         kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
         heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
@@ -112,11 +113,45 @@ public class MainActivity extends AppCompatActivity {
         lp.setMargins(0,0,0,9);body.addView(t,lp);
     }
     private void button(String text,Runnable action){
-        Button b=new Button(this);b.setText(text);
-        b.setAllCaps(false);b.setTextSize(16);b.setTextColor(Color.rgb(8,45,87));
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);
+        b.setTextSize(15);b.setTextColor(Color.rgb(8,45,87));
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);
+        bg.setStroke(dp(1),Color.rgb(197,215,234));bg.setCornerRadius(dp(15));
+        b.setBackground(bg);b.setMinHeight(dp(52));b.setElevation(dp(2));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0,3,0,6);body.addView(b,lp);b.setOnClickListener(v->action.run());
+        lp.setMargins(0,dp(4),0,dp(7));body.addView(b,lp);b.setOnClickListener(v->action.run());
+    }
+    private int dp(int px){return Math.round(px*getResources().getDisplayMetrics().density);}
+    private void sectionTitle(String value){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(18);
+        t.setTextColor(Color.rgb(8,45,87));t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setPadding(dp(3),dp(13),0,dp(9));body.addView(t);
+    }
+    private GridLayout grid(){
+        GridLayout g=new GridLayout(this);g.setColumnCount(2);body.addView(g);
+        return g;
+    }
+    private void tile(GridLayout grid,String glyph,String title,String description,Runnable click,boolean featured){
+        LinearLayout surface=new LinearLayout(this);surface.setOrientation(LinearLayout.VERTICAL);
+        surface.setPadding(dp(14),dp(16),dp(12),dp(14));surface.setMinimumHeight(dp(134));
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(featured?Color.rgb(8,61,108):Color.WHITE);
+        shape.setCornerRadius(dp(17));if(!featured)shape.setStroke(dp(1),Color.rgb(221,231,242));
+        surface.setBackground(shape);surface.setElevation(dp(3));
+        TextView symbol=new TextView(this);symbol.setText(glyph);symbol.setTextSize(27);
+        symbol.setTextColor(featured?Color.rgb(255,172,46):Color.rgb(7,101,186));surface.addView(symbol);
+        TextView heading=new TextView(this);heading.setText(title);heading.setTextSize(16);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        heading.setTextColor(featured?Color.WHITE:Color.rgb(8,45,87));
+        heading.setPadding(0,dp(6),0,dp(4));surface.addView(heading);
+        TextView hint=new TextView(this);hint.setText(description);hint.setTextSize(12);
+        hint.setTextColor(featured?Color.rgb(214,231,250):Color.rgb(86,106,131));surface.addView(hint);
+        GridLayout.LayoutParams params=new GridLayout.LayoutParams(
+            GridLayout.spec(GridLayout.UNDEFINED),GridLayout.spec(GridLayout.UNDEFINED,1f));
+        params.width=0;params.height=-2;params.setMargins(dp(4),dp(4),dp(4),dp(5));
+        grid.addView(surface,params);
+        surface.setClickable(true);surface.setFocusable(true);surface.setOnClickListener(v->click.run());
     }
     private EditText field(LinearLayout layout,String hint,boolean secret){
         EditText e=new EditText(this);e.setHint(hint);
@@ -135,31 +170,55 @@ public class MainActivity extends AppCompatActivity {
         return x.optString(equipment?"code":"reference")+" - "+x.optString("designation");
     }
     private void showHome(){
-        page("Courtois Terrain");
+        page("Tableau de bord");
+        long last=getSharedPreferences("terrain",MODE_PRIVATE).getLong("last_sync",0);
+        boolean connected=!SecureToken.read(this).isEmpty();
+        label(connected?db.count("equipment")+" machines • "+db.count("items")+" articles • "+
+              db.count("pending")+" en attente":"Hors connexion / deconnecte • consultation du cache");
+        sectionTitle("Actions rapides");
+        GridLayout actions=grid();
+        tile(actions,"▣","Scanner","QR machine ou code-barres",this::scan,true);
+        tile(actions,"⚙","Machines","Parc et maintenance",()->search(true),false);
+        tile(actions,"▤","Articles","Catalogue et magasin",()->search(false),false);
+        tile(actions,"＋","Nouvel article","Creer une reference",()->articleEditor(null),false);
+        sectionTitle("Suivi et connexion");
+        GridLayout tools=grid();
+        tile(tools,"↻","Synchroniser","Envoyer et recevoir",()->{
+            SyncWorker.enqueue(this);message("Synchronisation programmee");
+        },false);
+        tile(tools,"◷","En attente",db.count("pending")+" operations locales",this::queue,false);
+        tile(tools,"⚙","Parametres","Serveur et compte",this::settingsPage,false);
+        tile(tools,"ⓘ","Derniere synchro",last==0?"Jamais":
+              DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(last)),
+              this::settingsPage,false);
+    }
+
+    private void settingsPage(){
+        page("Parametres");
+        sectionTitle("Connexion au serveur");
         label("Serveur HTTPS : "+ApiClient.getBase(this));
-        button("Parametres du serveur HTTPS",this::serverSettings);
-        if(SecureToken.read(this).isEmpty()){
-            label("Connexion initiale obligatoire. Les fiches deja telechargees restent accessibles hors reseau, mais les envois necessitent une connexion.");
-            button("Se connecter",this::login);
-        }else{
-            long last=getSharedPreferences("terrain",MODE_PRIVATE).getLong("last_sync",0);
-            label("Equipements en cache : "+db.count("equipment")+" | Articles : "+db.count("items"));
-            label("Operations en attente : "+db.count("pending"));
-            label("Derniere synchro : "+(last==0?"jamais":DateFormat.getDateTimeInstance().format(new Date(last))));
-            button("Synchroniser maintenant",()->{SyncWorker.enqueue(this);message("Synchronisation programmee");});
-        }
-        button("Scanner QR ou code-barres",this::scan);
-        button("Rechercher un equipement",()->search(true));
-        button("Rechercher un article / stock",()->search(false));
-        button("Operations en attente",this::queue);
-        if(!SecureToken.read(this).isEmpty())button("Se deconnecter",this::logout);
+        label("Session : "+(SecureToken.read(this).isEmpty()?"Non connecte":"Connecte"));
+        button("Modifier l'adresse du serveur",this::serverSettings);
+        if(SecureToken.read(this).isEmpty())button("Se connecter",this::login);
+        else button("Se deconnecter",this::logout);
+        sectionTitle("Synchronisation");
+        long last=getSharedPreferences("terrain",MODE_PRIVATE).getLong("last_sync",0);
+        label("Derniere synchro : "+(last==0?"Jamais":DateFormat.getDateTimeInstance().format(new Date(last))));
+        label(db.count("pending")+" operations en attente sur ce telephone");
+        button("Synchroniser maintenant",()->{
+            SyncWorker.enqueue(this);message("Synchronisation programmee");
+        });
+        button("Voir la file d'attente",this::queue);
+        sectionTitle("Application");
+        label("Courtois Terrain v0.3.0-beta.1 • HTTPS uniquement • mode hors connexion");
+        button("Retour au tableau de bord",this::showHome);
     }
     private void serverSettings(){
         EditText url = new EditText(this);
         url.setSingleLine(true);
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         url.setText(ApiClient.getBase(this));
-        new AlertDialog.Builder(this).setTitle("Serveur VivaMaint HTTPS")
+        new AlertDialog.Builder(this).setTitle("Serveur Courtois GMAO HTTPS")
                 .setMessage("Adresse du serveur, par exemple https://gmao.exemple.fr ou https://serveur.exemple.fr:8443. Le certificat HTTPS doit etre valide.")
                 .setView(url)
                 .setPositiveButton("Enregistrer",(d,w)->{
@@ -188,7 +247,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(22,0,22,0);
         EditText username=field(form,"Identifiant VivaMaint",false);
         EditText password=field(form,"Mot de passe",true);
-        new AlertDialog.Builder(this).setTitle("Connexion VivaMaint").setView(form)
+        new AlertDialog.Builder(this).setTitle("Connexion Courtois GMAO").setView(form)
                 .setPositiveButton("Connexion",(d,w)->background(()->{
                     JSONObject result=ApiClient.login(this,username.getText().toString().trim(),password.getText().toString());
                     SecureToken.save(this,result.getString("token"));
