@@ -317,6 +317,29 @@ def _execute(kind, payload, user):
     return {"object": "stock_movement", "id": movement.pk, "number": movement.number}
 
 
+def _mobile_permissions(user):
+    return {
+        "inventory_manage": user.has_capability("inventory.manage"),
+        "stock_move": user.has_capability("stock.move"),
+        "maintenance_record": any(user.has_capability(cap) for cap in
+                                  ("workorders.execute", "workorders.manage", "assets.manage")),
+        "assets_view": user.has_capability("assets.view"),
+    }
+
+
+class MobileProfileView(TenantAPIMixin, APIView):
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "options"]
+
+    def get(self, request):
+        user = request.user
+        return Response({
+            "user": {"id": user.pk, "username": user.username,
+                     "first_name": user.first_name, "last_name": user.last_name},
+            "permissions": _mobile_permissions(user),
+        })
+
+
 class MobileLoginView(APIView):
     """Connexion des salaries avec les verifications et le blocage VivaMaint."""
     authentication_classes = []
@@ -342,6 +365,7 @@ class MobileLoginView(APIView):
             "user": {"id": user.pk, "username": user.username,
                      "first_name": user.first_name, "last_name": user.last_name},
             "tenant": user.tenant.code,
+            "permissions": _mobile_permissions(user),
         })
 
 
