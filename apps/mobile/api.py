@@ -7,7 +7,7 @@ import hashlib
 import json
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.exceptions import ValidationError as DjangoValidationError, PermissionDenied
 from django.core.files.base import ContentFile
 from django.http import FileResponse
 from django.db import transaction
@@ -213,6 +213,8 @@ def _execute(kind, payload, user):
         equipment = get_object_or_404(Equipment, pk=payload["equipment_id"])
         item = warehouse = movement = None
         if "item_id" in payload:
+            if not user.has_capability("stock.move"):
+                raise PermissionDenied("La sortie de stock exige le droit stock.move.")
             item = get_object_or_404(Item, pk=payload["item_id"], is_active=True)
             warehouse = get_object_or_404(Warehouse, pk=payload["warehouse_id"], is_active=True)
             movement = stock_services.issue(
