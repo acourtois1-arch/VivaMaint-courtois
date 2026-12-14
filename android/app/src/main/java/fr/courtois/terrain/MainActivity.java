@@ -865,7 +865,12 @@ public class MainActivity extends AppCompatActivity {
                             String testState=states[testIndex];entry.put("test_state",testState);
                             if(testState.equals("NS")||testState.equals("NV"))incomplete=true;
                         }
-                        entry.put("note",notes.get(count).getText().toString().trim());
+                        String observation=notes.get(count).getText().toString().trim();
+                        if(dual && (state.equals("NS")||state.equals("NV")||
+                                "NS".equals(entry.optString("test_state"))||
+                                "NV".equals(entry.optString("test_state"))) && observation.isEmpty())
+                            throw new Exception("Observation obligatoire : "+row.optString(1));
+                        entry.put("note",observation);
                         result.put(row.getString(0),entry);
                         count++;
                     }
