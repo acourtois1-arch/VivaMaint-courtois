@@ -160,7 +160,7 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
             "children": equipment.children.select_related("location").order_by("code"),
             "meters": equipment.meters.all(),
             "controls": equipment.controls.select_related("created_by").order_by("-performed_on", "-pk"),
-            "maintenance_entries": equipment.maintenance_entries.select_related("item", "created_by").order_by("-performed_on", "-pk")[:15],
+            "maintenance_entries": equipment.maintenance_entries.filter(cancelled_at__isnull=True).select_related("item", "created_by").order_by("-performed_on", "-pk")[:15],
             "attachment_count": Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).count(),
             "statuses": Equipment.Status.choices,
         })
@@ -190,7 +190,7 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
         if tab == "compteurs":
             context["reading_form"] = ReadingForm()
             context["recent_readings"] = (
-                MeterReading.objects.filter(meter__equipment=equipment).select_related("meter", "created_by")[:30]
+                MeterReading.objects.filter(meter__equipment=equipment, cancelled_at__isnull=True).select_related("meter", "created_by")[:30]
             )
         elif tab == "documents":
             context["attachments"] = Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).select_related("created_by")
