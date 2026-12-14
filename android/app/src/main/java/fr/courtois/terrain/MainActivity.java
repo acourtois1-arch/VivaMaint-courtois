@@ -315,9 +315,23 @@ public class MainActivity extends AppCompatActivity {
             JSONObject m=meters.optJSONObject(i);if(m!=null)
                 label("Compteur : "+m.optString("name")+" = "+m.optString("current_value")+" "+m.optString("unit"));
         }
-        button("Declarer une panne",()->request(eq));
-        if(meters!=null && meters.length()>0)button("Saisir compteur heures / km",()->meter(eq,meters));
-        button("Enregistrer un CT / VGP",()->control(eq));
+        sectionTitle("Actions sur cette machine");
+        GridLayout action=grid();
+        tile(action,"🔧","Maintenance","Vidange, filtre, piece...",()->maintenance(eq),true);
+        tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
+        if(meters!=null && meters.length()>0)
+            tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
+        tile(action,"✓","CT / VGP","Verifier et joindre PDF",()->control(eq),false);
+        sectionTitle("Historique des maintenances");
+        List<JSONObject> log=db.maintenanceHistory(eq.optInt("id"));
+        if(log.isEmpty())label("Aucune operation connue dans le cache. Synchronisez pour actualiser.");
+        for(JSONObject line:log){
+            label(line.optString("performed_on")+" • "+line.optString("kind_label")+"\n"+
+                  line.optString("description")+
+                  (line.optString("item_reference").isEmpty()?"":"\nPiece : "+
+                  line.optString("item_reference")+" × "+line.optString("quantity"))+
+                  (line.isNull("meter_value")?"":"\nCompteur : "+line.optString("meter_value")));
+        }
         button("Retour",this::showHome);
     }
     private void itemPage(){
@@ -329,8 +343,14 @@ public class MainActivity extends AppCompatActivity {
             JSONObject line=stock.optJSONObject(i);if(line!=null)label(
                 line.optString("warehouse_name")+" : "+line.optString("quantity")+" - Casier "+line.optString("bin_location"));
         }
-        button("Sortie magasin pour un vehicule / engin",()->stock(item,false));
-        button("Entree magasin",()->stock(item,true));
+        sectionTitle("Operations de magasin");
+        GridLayout actions=grid();
+        tile(actions,"↗","Sortie stock","Associer au materiel",()->stock(item,false),true);
+        tile(actions,"↙","Entree stock","Reception fournisseur",()->stock(item,true),false);
+        sectionTitle("Fiche article");
+        GridLayout management=grid();
+        tile(management,"✎","Modifier","Designation, prix, code...",()->articleEditor(item),false);
+        tile(management,"⊘","Archiver","Retirer du catalogue",()->archiveArticle(item),false);
         List<JSONObject> moves=db.movementHistory(item.optInt("id"));
         if(!moves.isEmpty())label("Historique des mouvements (derniere synchronisation)");
         for(JSONObject movement:moves){
@@ -355,6 +375,104 @@ public class MainActivity extends AppCompatActivity {
                 }).setNegativeButton("Annuler",null).show();
     }
     private interface FormSubmit{void submit(String[] fields)throws Exception;}
+    private void maintenance(JSONObject eq){
+        String[] types={"Vidange / lubrification","Remplacement de filtre","Changement de piece",
+                        "Inspection / entretien","Reparation","Autre operation"};
+        String[] codes={"oil","filter","part","inspection","repair","other"};
+        new AlertDialog.Builder(this).setTitle("Nouvelle maintenance • "+eq.optString("code"))
+            .setItems(types,(dialog,selected)->form("Travaux realises",
+                new String[]{"Date (AAAA-MM-JJ)","Description des travaux","Compteur (facultatif)",
+                             "Reference de piece (facultatif)","Quantite utilisee","Code magasin"},
+                null,values->{
+                    if(!values[0].matches("\\d{4}-\\d{2}-\\d{2}"))
+                        throw new Exception("Saisir une date AAAA-MM-JJ");
+                    if(values[1].isEmpty())throw new Exception("Precisez les travaux realises");
+                    JSONObject x=new JSONObject();
+                    x.put("equipment_id",eq.getInt("id"));x.put("kind",codes[selected]);
+                    x.put("performed_on",values[0]);x.put("description",values[1]);
+                    if(!values[2].isEmpty())x.put("meter_value",values[2]);
+                    if(!values[3].isEmpty()){
+                        JSONObject item=db.findItem(values[3]);
+                        if(item==null)throw new Exception("Article introuvable : "+values[3]);
+                        JSONObject warehouse=null;
+                        for(JSONObject w:db.list("warehouses",1000))
+                            if(w.optString("code").equalsIgnoreCase(values[5])){warehouse=w;break;}
+                        if(warehouse==null)throw new Exception("Code magasin inconnu");
+                        if(values[4].isEmpty() || new java.math.BigDecimal(values[4])
+                                .compareTo(java.math.BigDecimal.ZERO)<=0)
+                            throw new Exception("Quantite de piece obligatoire et positive");
+                        x.put("item_id",item.getInt("id"));x.put("warehouse_id",warehouse.getInt("id"));
+                        x.put("quantity",values[4]);
+                    }else if(!values[4].isEmpty() || !values[5].isEmpty())
+                        throw new Exception("Indiquez une reference article pour consommer du stock");
+                    db.enqueue("maintenance.record",x);SyncWorker.enqueue(this);
+                    message("Maintenance enregistree en attente de synchronisation");
+                }))
+            .setNegativeButton("Annuler",null).show();
+    }
+
+    private void articleEditor(JSONObject original){
+        boolean editing=original!=null;
+        String[] fields={"Reference","Designation","Marque","Unite : u / jeu / paire / boite / m / kg / l",
+                         "Prix unitaire","Stock minimum","Stock maximum (facultatif)",
+                         "Code-barres (facultatif)","Notes"};
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(8),dp(18),dp(8));
+        EditText[] entries=new EditText[fields.length];
+        for(int i=0;i<fields.length;i++)entries[i]=field(layout,fields[i],false);
+        if(editing){
+            JSONArray barcodes=original.optJSONArray("barcodes");
+            String barcode=barcodes!=null && barcodes.length()>0?
+                    barcodes.optJSONObject(0).optString("value"):"";
+            String[] values={original.optString("reference"),original.optString("designation"),
+                original.optString("brand"),original.optString("unit","u"),
+                original.optString("unit_price","0"),original.optString("min_stock","0"),
+                original.isNull("max_stock")?"":original.optString("max_stock"),barcode,
+                original.optString("notes")};
+            for(int i=0;i<entries.length;i++)entries[i].setText(values[i]);
+        }else{
+            entries[3].setText("u");entries[4].setText("0");entries[5].setText("0");
+        }
+        ScrollView scroll=new ScrollView(this);scroll.addView(layout);
+        new AlertDialog.Builder(this).setTitle(editing?"Modifier l'article":"Creer un article")
+            .setView(scroll).setPositiveButton("Enregistrer",(d,w)->{
+                try{
+                    String[] v=new String[entries.length];
+                    for(int i=0;i<entries.length;i++)v[i]=entries[i].getText().toString().trim();
+                    if(v[0].isEmpty()||v[1].isEmpty())throw new Exception("Reference et designation obligatoires");
+                    if(!java.util.Arrays.asList("u","jeu","paire","boite","m","kg","l").contains(v[3]))
+                        throw new Exception("Unite non reconnue");
+                    JSONObject x=new JSONObject();
+                    x.put("reference",v[0].toUpperCase(java.util.Locale.ROOT));
+                    x.put("designation",v[1]);x.put("brand",v[2]);x.put("unit",v[3]);
+                    x.put("unit_price",v[4]);x.put("min_stock",v[5]);
+                    if(!v[6].isEmpty())x.put("max_stock",v[6]);else x.put("max_stock",JSONObject.NULL);
+                    x.put("barcode",v[7]);x.put("notes",v[8]);
+                    if(editing){
+                        x.put("item_id",original.getInt("id"));
+                        x.put("expected_updated_at",original.getString("updated_at"));
+                    }
+                    db.enqueue(editing?"item.update":"item.create",x);SyncWorker.enqueue(this);
+                    message(editing?"Modification en attente":"Creation d'article en attente");
+                    showHome();
+                }catch(Exception e){message("Fiche article : "+e.getMessage());}
+            })
+            .setNegativeButton("Annuler",null).show();
+    }
+
+    private void archiveArticle(JSONObject item){
+        new AlertDialog.Builder(this).setTitle("Archiver "+item.optString("reference"))
+            .setMessage("La fiche ne sera plus proposee dans le catalogue actif. L'historique sera conserve. Le serveur refuse l'archivage tant qu'il reste du stock.")
+            .setPositiveButton("Archiver",(d,w)->{
+                try{
+                    JSONObject x=new JSONObject();x.put("item_id",item.getInt("id"));
+                    x.put("expected_updated_at",item.getString("updated_at"));
+                    db.enqueue("item.archive",x);SyncWorker.enqueue(this);
+                    message("Archivage demande : en attente du serveur");showHome();
+                }catch(Exception e){message("Erreur : "+e.getMessage());}
+            }).setNegativeButton("Annuler",null).show();
+    }
+
     private void request(JSONObject eq){
         form("Declaration de panne",new String[]{"Description de la panne","Priorite (1=urgente, 2=haute, 3=normale, 4=basse)"},
                 null,values->{
