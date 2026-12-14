@@ -29,6 +29,9 @@ from apps.core.services import form_changes, log_action
 from apps.workforce.models import Technician, technician_for
 
 from . import selectors, services
+from apps.assets.models import EquipmentMaintenance, MeterReading
+from apps.assets.corrections import cancel_maintenance, cancel_reading, require_correction_admin
+from django.core.paginator import Paginator
 from .forms import (
     ChecklistItemForm,
     ExpenseForm,
@@ -165,6 +168,68 @@ def request_decide(request, pk, decision):
         if _run(request, services.reject_request, request_obj, user=request.user, note=request.POST.get("note", "")):
             messages.success(request, _("Demande %(n)s refusée.") % {"n": request_obj.number})
     return redirect(request_obj.get_absolute_url())
+
+
+# --- Interventions rapides et corrections reservees aux administrateurs --------------------
+
+class QuickMaintenanceListView(CapabilityRequiredMixin, ListView):
+    required_capability = "workorders.view"
+    template_name = "workorders/quick_maintenance.html"
+    context_object_name = "entries"
+    paginate_by = 40
+
+    def get_queryset(self):
+        queryset = EquipmentMaintenance.objects.select_related("equipment", "item", "created_by")
+        query = self.request.GET.get("q", "").strip()
+        if query:
+            from django.db.models import Q
+            queryset = queryset.filter(
+                Q(equipment__code__icontains=query) | Q(equipment__designation__icontains=query)
+                | Q(description__icontains=query) | Q(technician_name__icontains=query)
+            )
+        return queryset.order_by("-performed_on", "-pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["can_correct"] = bool(
+            self.request.user.role_id and self.request.user.role.code == "admin")
+        context["query"] = self.request.GET.get("q", "").strip()
+        return context
+
+
+@login_required
+def correction_list(request):
+    _tenant_user(request)
+    require_correction_admin(request.user)
+    from apps.assets.models import MeterReading
+    maintenance = EquipmentMaintenance.objects.select_related(
+        "equipment", "stock_movement", "reversal_movement", "cancelled_by",
+    ).order_by("-performed_on", "-pk")[:100]
+    readings = MeterReading.objects.select_related(
+        "meter", "meter__equipment", "cancelled_by",
+    ).order_by("-reading_at", "-pk")[:100]
+    return render(request, "workorders/corrections.html", {
+        "maintenance_entries": maintenance, "readings": readings,
+    })
+
+
+@login_required
+@require_POST
+def correction_apply(request, kind, pk):
+    _tenant_user(request)
+    require_correction_admin(request.user)
+    reason = request.POST.get("reason", "")
+    try:
+        if kind == "maintenance":
+            cancel_maintenance(pk, user=request.user, reason=reason, request=request)
+        elif kind == "reading":
+            cancel_reading(pk, user=request.user, reason=reason, request=request)
+        else:
+            raise Http404
+        messages.success(request, "La saisie a ete annulee et conservee dans le journal d'audit.")
+    except (ValidationError, EquipmentMaintenance.DoesNotExist, MeterReading.DoesNotExist) as exc:
+        messages.error(request, "; ".join(getattr(exc, "messages", [str(exc)])))
+    return redirect("workorders:correction_list")
 
 
 # --- Ordres de travail : liste, création, planification --------------------------------------
