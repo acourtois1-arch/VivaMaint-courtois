@@ -1,5 +1,17 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.4.1-beta.1 - Documents mobiles et corrections administrateur
+
+- Une action **Documents** dans la fiche machine Android donne acces aux notices, fichiers joints et rapports VGP/CT du serveur.
+- Telechargement sur canal HTTPS authentifie, contenu sans URL publique ; copie privee sur le telephone pour consultation hors connexion apres telechargement.
+- La liste des documents d'une machine est mise en cache pour naviguer hors ligne ; le bouton d'actualisation recharge les references en ligne.
+- Le cache de documents est efface lors de la deconnexion et du changement de serveur.
+- La page **Parametres > Corrections de saisie** comporte deja les maintenances et releves (annulations non destructives) et donne maintenant acces aux OT ouverts a annuler.
+- Fiche d'equipement web : administrateur peut « Retirer du parc » en conservant toutes les traces ; « Supprimer definitivement » est volontairement bloque des qu'un document ou une donnee liee existe.
+- Les documents VGP restent des fiches de verification internes ; la suppression des controles reglementaires valides n'est pas proposee.
+- Aucun changement de schema de base, APK debug v0.4.1.
+- Deploiement : mise a jour du serveur requise pour les nouveaux endpoints documents ; sauvegarde conseillee.
+
 ## 0.4.0-beta.1 - VGP avancee, calendrier et saisie mobile
 
 - Android : calendrier natif pour dates de maintenance, VGP, CT ; listes de selection pour resultat et periodicite.
