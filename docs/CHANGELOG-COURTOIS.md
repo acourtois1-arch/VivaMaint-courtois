@@ -1,5 +1,16 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.3.2-beta.1 — interventions et corrections administrateur
+
+- Menu **Maintenances réalisées** dans Interventions : vidanges, réparations, changements de pièces et historique terrain, en parallèle des OT.
+- Maintenances rapides visibles aussi dans l'onglet Interventions de la fiche machine.
+- Menu réservé aux administrateurs de l'entreprise **Paramètres > Corrections de saisie**.
+- Annulation auditée des maintenances et relevés heures/km : motif, auteur, date conservés ; aucune suppression définitive.
+- Correction stock automatique en cas de maintenance avec pièce consommée, par un mouvement compensatoire tracé.
+- Recalcul de la dernière valeur de compteur à partir des relevés encore actifs.
+- Sync Android : exclusion des maintenances annulées au prochain téléchargement.
+- Migration serveur `assets 0007_correction_audit`; application Android inchangée.
+
 ## 0.3.1-beta.1
 
 - Catalogue machines et articles accessible en liste, sans passer par une fenetre de recherche.
