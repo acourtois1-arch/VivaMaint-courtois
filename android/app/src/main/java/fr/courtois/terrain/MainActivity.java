@@ -422,7 +422,7 @@ public class MainActivity extends AppCompatActivity {
         tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
         if(meters!=null && meters.length()>0)
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
-        tile(action,"✓","CT / VGP","Verifier et joindre PDF",()->control(eq),false);
+        tile(action,"✓","VGP / CT","Grille interne ou controle technique",()->control(eq),false);
         sectionTitle("Historique des maintenances");
         for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){
             label("◷ EN ATTENTE • "+pending.optString("performed_on")+" • "+
@@ -782,53 +782,84 @@ public class MainActivity extends AppCompatActivity {
     private void editVgpChecklist(JSONObject control,String code,JSONObject template){
         JSONArray items=template.optJSONArray("items");
         if(items==null)return;
-        final String[] states={"NV","S","NS","SO","NA"};
+        final boolean dual=template.optBoolean("dual_state",false);
+        final String[] states={"— Choisir —","S","NS","SO","NV","NA"};
         ScrollView scroll=new ScrollView(this);
         LinearLayout layout=new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(20,12,20,12);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(10),dp(18),dp(10));
         scroll.addView(layout);
-        ArrayList<Spinner> selects=new ArrayList<>();
+        TextView summary=new TextView(this);
+        summary.setText(dual?"Etat / presence et essai a renseigner pour chaque element. "+
+                       "NS et NV necessitent une conclusion prudente.":
+                       "Selectionnez un resultat pour chaque element.");
+        layout.addView(summary);
+        ArrayList<Spinner> conservation=new ArrayList<>();
+        ArrayList<Spinner> essais=new ArrayList<>();
         ArrayList<EditText> notes=new ArrayList<>();
+        String lastGroup="";
         for(int i=0;i<items.length();i++){
             JSONArray row=items.optJSONArray(i);
             if(row==null)continue;
+            String group=row.optString(2,"");
+            if(!group.isEmpty()&&!group.equals(lastGroup)){
+                TextView section=new TextView(this);
+                section.setText(group);section.setTextSize(17);section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+                section.setTextColor(Color.rgb(8,45,87));section.setPadding(0,dp(22),0,dp(8));
+                layout.addView(section);
+            }
+            lastGroup=group;
             TextView title=new TextView(this);
-            title.setText(row.optString(1));title.setTextSize(15);title.setPadding(0,12,0,4);
-            layout.addView(title);
-            Spinner spinner=new Spinner(this);
+            title.setText(row.optString(1));title.setTextSize(15);
+            title.setPadding(0,dp(13),0,dp(4));layout.addView(title);
+            TextView stateLabel=new TextView(this);stateLabel.setText("Etat / presence");layout.addView(stateLabel);
+            Spinner first=new Spinner(this);
             ArrayAdapter<String> adapter=new ArrayAdapter<>(this,
                     android.R.layout.simple_spinner_dropdown_item,states);
-            spinner.setAdapter(adapter);
-            layout.addView(spinner);selects.add(spinner);
+            first.setAdapter(adapter);layout.addView(first);conservation.add(first);
+            if(dual){
+                TextView testLabel=new TextView(this);testLabel.setText("Essai de fonctionnement");
+                layout.addView(testLabel);
+                Spinner test=new Spinner(this);test.setAdapter(adapter);
+                layout.addView(test);essais.add(test);
+            }
             EditText note=new EditText(this);
-            note.setTextSize(13);note.setHint("Observation / anomalie");
-            note.setSingleLine(true);layout.addView(note);notes.add(note);
+            note.setTextSize(13);note.setHint("Observation / anomalie / N°");
+            note.setSingleLine(false);note.setMinLines(1);layout.addView(note);notes.add(note);
         }
-        new AlertDialog.Builder(this).setTitle(template.optString("title"))
-                .setView(scroll).setPositiveButton("Enregistrer la grille",(d,w)->{
-                    try{
-                        JSONObject result=new JSONObject();
-                        boolean incomplete=false;int count=0;
-                        for(int i=0;i<items.length();i++){
-                            JSONArray row=items.optJSONArray(i);if(row==null)continue;
-                            JSONObject entry=new JSONObject();
-                            String state=states[selects.get(count).getSelectedItemPosition()];
-                            if(state.equals("NV")||state.equals("NS"))incomplete=true;
-                            entry.put("state",state);
-                            entry.put("note",notes.get(count).getText().toString().trim());
-                            result.put(row.getString(0),entry);
-                            count++;
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(template.optString("title"))
+                .setView(scroll).setPositiveButton("Enregistrer la grille",null)
+                .setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(unused->dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(v->{
+                try{
+                    JSONObject result=new JSONObject();
+                    boolean incomplete=false;int count=0;
+                    for(int i=0;i<items.length();i++){
+                        JSONArray row=items.optJSONArray(i);if(row==null)continue;
+                        int selection=conservation.get(count).getSelectedItemPosition();
+                        if(selection==0)throw new Exception("Etat / presence non renseigne : "+row.optString(1));
+                        String state=states[selection];
+                        JSONObject entry=new JSONObject();entry.put("state",state);
+                        if(state.equals("NS")||state.equals("NV"))incomplete=true;
+                        if(dual){
+                            int testIndex=essais.get(count).getSelectedItemPosition();
+                            if(testIndex==0)throw new Exception("Essai non renseigne : "+row.optString(1));
+                            String testState=states[testIndex];entry.put("test_state",testState);
+                            if(testState.equals("NS")||testState.equals("NV"))incomplete=true;
                         }
-                        if(incomplete && "pass".equals(control.optString("result"))){
-                            message("Une VGP avec NV ou NS ne peut pas etre declaree conforme. Choisissez Observations ou Non conforme.");
-                            return;
-                        }
-                        control.put("template_code",code);control.put("checklist",result);
-                        db.enqueue("control.record",control);SyncWorker.enqueue(this);
-                        message("Grille VGP conservee hors ligne");
-                    }catch(Exception e){message("Erreur grille : "+e.getMessage());}
-                })
-                .setNegativeButton("Annuler",null).show();
+                        entry.put("note",notes.get(count).getText().toString().trim());
+                        result.put(row.getString(0),entry);
+                        count++;
+                    }
+                    if(incomplete && "pass".equals(control.optString("result")))
+                        throw new Exception("Controle avec NS ou NV : selectionnez Observations ou Non conforme.");
+                    control.put("template_code",code);control.put("checklist",result);
+                    db.enqueue("control.record",control);SyncWorker.enqueue(this);
+                    dialog.dismiss();showHome();
+                    message("Grille VGP enregistree hors ligne pour synchronisation.");
+                }catch(Exception e){message("Grille : "+e.getMessage());}
+            }));
+        dialog.show();
     }
 
     private void askControlPhoto(JSONObject control){
