@@ -234,6 +234,7 @@ class EquipmentControl(TenantScopedModel):
     checklist = models.JSONField(_("reponses a la grille VGP"), default=dict, blank=True)
     report_pdf = models.FileField(_("rapport PDF"), upload_to="control_reports/%Y/%m/",
                                   blank=True, validators=[validate_attachment])
+    pdf_checksum = models.CharField(_("empreinte du PDF"), max_length=64, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("controle reglementaire")
