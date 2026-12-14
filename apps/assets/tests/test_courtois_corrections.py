@@ -1,5 +1,6 @@
 """Annulation administrative : ne jamais perdre la trace ni desordonner le stock."""
 from decimal import Decimal
+from datetime import timedelta
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
@@ -44,8 +45,8 @@ def test_admin_meter_cancellation_recalculates_latest_and_checks_sequence(client
     s = stock_a
     with tenant_context(s["tenant"]):
         meter = Meter.objects.create(equipment=s["equipment"], name="Heures", kind="hours", created_by=s["admin"])
-        first = record_reading(meter, 100, reading_at=timezone.now() - timezone.timedelta(days=2), user=s["admin"])
-        latest = record_reading(meter, 140, reading_at=timezone.now() - timezone.timedelta(days=1), user=s["admin"])
+        first = record_reading(meter, 100, reading_at=timezone.now() - timedelta(days=2), user=s["admin"])
+        latest = record_reading(meter, 140, reading_at=timezone.now() - timedelta(days=1), user=s["admin"])
         result = cancel_reading(latest.pk, user=s["admin"], reason="Erreur de compteur")
         meter.refresh_from_db()
         assert meter.current_value == 100
