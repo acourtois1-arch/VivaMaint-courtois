@@ -26,6 +26,8 @@ def _guess_active(namespace, url_name):
     if namespace == "core" and url_name == "backups":
         return "backups"
     if namespace == "assets":
+        if url_name == "control_deadlines":
+            return "control_deadlines"
         if url_name.startswith("location"):
             return "locations"
         if url_name.startswith(("family", "manufacturer")):

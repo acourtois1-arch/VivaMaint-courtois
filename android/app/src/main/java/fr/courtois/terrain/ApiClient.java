@@ -135,6 +135,44 @@ public final class ApiClient {
         }finally{conn.disconnect();}
     }
 
+    /** Telechargement authentifie, contenu prive et borne a 20 Mio. */
+    public static void downloadDocument(Context context,String path,File destination)throws Exception{
+        if(path==null||!path.matches("^/api/v1/mobile/(documents/[0-9]+/fichier/|controles/[0-9]+/rapport/)$"))
+            throw new IllegalArgumentException("Document non autorise");
+        URL url=new URL(getBase(context)+path);
+        HttpURLConnection conn=(HttpURLConnection)url.openConnection();
+        conn.setInstanceFollowRedirects(false);
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(30000);
+        String token=SecureToken.read(context);
+        if(token.isEmpty())throw new IllegalStateException("Veuillez vous connecter");
+        conn.setRequestProperty("Authorization","Token "+token);
+        File tmp=new File(destination.getParentFile(),destination.getName()+".part");
+        try{
+            int status=conn.getResponseCode();
+            if(status!=200)throw new ApiFailure(status,"Telechargement refuse");
+            if(conn.getContentLengthLong()>20L*1024*1024)
+                throw new IllegalStateException("Document superieur a 20 Mo");
+            long total=0;
+            try(InputStream input=conn.getInputStream();
+                OutputStream output=new java.io.FileOutputStream(tmp)){
+                byte[] bytes=new byte[8192];int n;
+                while((n=input.read(bytes))!=-1){
+                    total+=n;
+                    if(total>20L*1024*1024)throw new IllegalStateException("Document trop volumineux");
+                    output.write(bytes,0,n);
+                }
+            }
+            if(total==0)throw new IllegalStateException("Fichier vide");
+            if(destination.exists()&&!destination.delete())throw new java.io.IOException("Ancien cache non supprimable");
+            if(!tmp.renameTo(destination))throw new java.io.IOException("Enregistrement du document impossible");
+        }finally{
+            conn.disconnect();
+            if(tmp.exists())tmp.delete();
+        }
+    }
+
     public static JSONObject getObject(Context context,String path)throws Exception{
         return (JSONObject)request(context,path,"GET",null,true);
     }

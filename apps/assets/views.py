@@ -1,12 +1,14 @@
 import io
 import mimetypes
+from datetime import date, timedelta
 
 from django.apps import apps as django_apps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count
+from django.db.models import Count, F, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce, Least, NullIf
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -133,6 +135,74 @@ class EquipmentExportView(CapabilityRequiredMixin, View):
         return response
 
 
+class ControlDeadlinesView(CapabilityRequiredMixin, ListView):
+    required_capability = "assets.view"
+    template_name = "assets/control_deadlines.html"
+    paginate_by = 50
+    kinds = EquipmentControl.Kind.values
+
+    def get_queryset(self):
+        filters = self.request.GET
+        kind = filters.get("type")
+        self.kind = kind if kind in self.kinds else ""
+        self.descending = filters.get("sens") == "desc"
+        self.include_retired = filters.get("reformes") == "1"
+        equipment = Equipment.objects.all()
+        if not self.include_retired:
+            equipment = equipment.exclude(status=Equipment.Status.RETIRED)
+
+        latest_controls = EquipmentControl.objects.filter(
+            equipment_id=OuterRef("pk"),
+        ).order_by("-performed_on", "-pk")
+        for kind in self.kinds:
+            latest = latest_controls.filter(kind=kind)
+            equipment = equipment.annotate(
+                **{f"{kind}_id": Subquery(latest.values("pk")[:1]),
+                   f"{kind}_due": Subquery(latest.values("next_due_on")[:1])},
+            )
+
+        if self.kind:
+            equipment = equipment.filter(**{f"{self.kind}_id__isnull": False})
+            sort_field = f"{self.kind}_due"
+        else:
+            # La date minimale compare uniquement les échéances renseignées.
+            dates = [F(f"{kind}_due") for kind in self.kinds]
+            equipment = equipment.annotate(
+                next_due=Least(*(Coalesce(field, Value(date.max)) for field in dates)),
+            )
+            sort_field = "next_due"
+
+        sort = F(sort_field)
+        if not self.kind:
+            # Garder les équipements sans échéance en dernier dans les deux sens.
+            sort = NullIf(sort, Value(date.max))
+        ordering = sort.desc(nulls_last=True) if self.descending else sort.asc(nulls_last=True)
+        return equipment.order_by(ordering, "code", "pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        displayed_kinds = [self.kind] if self.kind else self.kinds
+        equipment = context["object_list"]
+        ids = {getattr(item, f"{kind}_id") for item in equipment for kind in displayed_kinds}
+        controls = EquipmentControl.objects.in_bulk(ids - {None})
+        today = timezone.localdate()
+        context.update({
+            "rows": [
+                (item, [controls.get(getattr(item, f"{kind}_id")) for kind in displayed_kinds])
+                for item in equipment
+            ],
+            "kind_choices": [(EquipmentControl.Kind.CT, "CT"), (EquipmentControl.Kind.VGP, "VGP"),
+                             (EquipmentControl.Kind.OTHER, gettext("Autres contrôles"))],
+            "kind": self.kind,
+            "descending": self.descending,
+            "include_retired": self.include_retired,
+            "today": today,
+            "soon": today + timedelta(days=30),
+        })
+        context["column_labels"] = [label for value, label in context["kind_choices"] if value in displayed_kinds]
+        return context
+
+
 class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
     required_capability = "assets.view"
     template_name = "assets/equipment_detail.html"
@@ -195,6 +265,9 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
         elif tab == "documents":
             context["attachments"] = Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).select_related("created_by")
             context["attachment_form"] = AttachmentForm()
+            context["control_reports"] = context["controls"].filter(
+                Q(kind=EquipmentControl.Kind.VGP) | ~Q(report_pdf=""),
+            )
         elif tab == "historique":
             context["history"] = AuditLog.objects.filter(
                 tenant=self.request.tenant, object_type=Equipment._meta.label, object_id=str(equipment.pk),
@@ -387,6 +460,62 @@ def reading_create(request, meter_pk):
     except ValidationError as error:
         messages.error(request, " ".join(error.messages))
     return redirect(target)
+
+
+# --- Gestion administrative du cycle de vie des equipements -----------------------
+
+@login_required
+@require_POST
+def equipment_admin_action(request, pk, action):
+    from django.db import transaction
+    from django.db.models.deletion import Collector, ProtectedError, RestrictedError
+    from .corrections import require_correction_admin
+
+    _tenant_required(request)
+    require_correction_admin(request.user)
+    reason = (request.POST.get("reason") or "").strip()
+    if len(reason) < 5 or len(reason) > 500:
+        messages.error(request, "Indiquez un motif de 5 a 500 caracteres.")
+        return redirect("assets:equipment_detail", pk=pk)
+    with transaction.atomic():
+        equipment = get_object_or_404(Equipment.objects.select_for_update(), pk=pk)
+        if action == "retire":
+            previous = equipment.status
+            equipment.status = Equipment.Status.RETIRED
+            equipment.save(update_fields=["status", "updated_at"])
+            log_action(AuditLog.Action.UPDATE, request=request, obj=equipment,
+                       changes={"Statut": [previous, "retired"],
+                                "Motif de retrait du parc": ["", reason]})
+            messages.success(request, "Materiel retire du parc. Son historique est conserve.")
+            return redirect("assets:equipment_detail", pk=pk)
+        if action != "purge":
+            raise Http404
+        if request.POST.get("confirmation", "").strip() != equipment.code:
+            messages.error(request, "Saisissez exactement le code du materiel pour confirmer.")
+            return redirect("assets:equipment_detail", pk=pk)
+        content_type = ContentType.objects.get_for_model(Equipment)
+        if Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).exists() or equipment.photo:
+            messages.error(request, "Materiel avec documents ou photo : retirez-le du parc plutot que de le supprimer.")
+            return redirect("assets:equipment_detail", pk=pk)
+        collector = Collector(using=equipment._state.db or "default")
+        try:
+            collector.collect([equipment])
+        except (ProtectedError, RestrictedError):
+            messages.error(request, "Materiel deja utilise : suppression interdite. Utilisez « Retirer du parc ».")
+            return redirect("assets:equipment_detail", pk=pk)
+        has_dependencies = any(
+            model is not Equipment and objects
+            for model, objects in collector.data.items()
+        ) or any(queryset.exists() for queryset in collector.fast_deletes)
+        if has_dependencies:
+            messages.error(request, "Des donnees liees existent. Seul un materiel vierge peut etre supprime.")
+            return redirect("assets:equipment_detail", pk=pk)
+        # Ecrire l'audit avant la suppression afin de conserver le code et son motif.
+        log_action(AuditLog.Action.DELETE, request=request, obj=equipment,
+                   changes={"Code": [equipment.code, ""], "Motif": [reason, ""]})
+        equipment.delete()
+    messages.success(request, "Materiel vierge supprime. Journal d'audit conserve.")
+    return redirect("assets:equipment_list")
 
 
 # --- Pièces jointes ----------------------------------------------------------------

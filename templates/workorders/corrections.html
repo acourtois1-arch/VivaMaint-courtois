@@ -64,4 +64,38 @@
     </table>
   </div>
 </section>
+
+<section class="card-em mt-4">
+  <h2>Ordres de travail — interventions</h2>
+  <p class="small muted">Seuls les ordres de travail encore ouverts peuvent être annulés. Les interventions terminées ou validées restent dans l'historique pour garantir la traçabilité.</p>
+  <div class="table-wrap">
+    <table class="table-em">
+      <thead><tr><th>Numéro</th><th>Machine</th><th>Intervention</th><th>Statut</th><th>Action administrateur</th></tr></thead>
+      <tbody>
+      {% for workorder in work_orders %}
+      <tr>
+        <td><a href="{{ workorder.get_absolute_url }}">{{ workorder.number }}</a></td>
+        <td><a href="{{ workorder.equipment.get_absolute_url }}">{{ workorder.equipment.code }}</a></td>
+        <td>{{ workorder.title|truncatechars:80 }}</td>
+        <td>{{ workorder.get_status_display }}</td>
+        <td>
+          {% if workorder.is_open %}
+          <form method="post" action="{% url 'workorders:correction_apply' 'workorder' workorder.pk %}" class="d-flex flex-wrap gap-2">
+            {% csrf_token %}
+            <input class="form-control" name="reason" minlength="5" maxlength="500" required placeholder="Motif de l'annulation">
+            <button type="submit" class="btn btn-outline-danger" data-confirm="Annuler cet ordre de travail ? Les écritures et les mouvements de stock associés ne seront pas supprimés.">Annuler l'OT</button>
+          </form>
+          {% else %}<span class="small muted">Clôturé : correction manuelle contrôlée</span>{% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="5">Aucun ordre de travail.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="card-em mt-4">
+  <h2>Suppression de matériels</h2>
+  <p class="small muted">Depuis la fiche de chaque équipement, l'administrateur peut le retirer du parc en conservant son historique, ou supprimer définitivement un équipement encore vierge.</p>
+  <a class="btn btn-outline-secondary" href="{% url 'assets:equipment_list' %}">Parcourir les matériels</a>
+</section>
 {% endblock %}

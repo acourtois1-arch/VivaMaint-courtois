@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Échéances des contrôles" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "Échéances des contrôles" %}</h1>
+    <p class="sub">{% translate "Dernier contrôle enregistré par type et par équipement." %}</p>
+  </div>
+</div>
+
+<form method="get" class="row g-2 align-items-end mb-3">
+  <div class="col-md-3">
+    <label class="form-label" for="control-type">{% translate "Type de contrôle" %}</label>
+    <select class="form-select" name="type" id="control-type">
+      <option value="">{% translate "Tous les types" %}</option>
+      {% for value, label in kind_choices %}
+        <option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label" for="control-sort">{% translate "Trier par échéance" %}</label>
+    <select class="form-select" name="sens" id="control-sort">
+      <option value="asc">{% translate "Les plus proches d’abord" %}</option>
+      <option value="desc"{% if descending %} selected{% endif %}>{% translate "Les plus éloignées d’abord" %}</option>
+    </select>
+  </div>
+  <div class="col-md-auto">
+    <label class="form-check">
+      <input class="form-check-input" type="checkbox" name="reformes" value="1"{% if include_retired %} checked{% endif %}>
+      <span class="form-check-label">{% translate "Inclure les équipements réformés" %}</span>
+    </label>
+  </div>
+  <div class="col-md-auto"><button type="submit" class="btn btn-primary">{% translate "Appliquer" %}</button></div>
+</form>
+
+<div class="table-wrap">
+  <table class="table-em">
+    <thead><tr>
+      <th>{% translate "Équipement" %}</th>
+      {% for label in column_labels %}<th>{{ label }}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+      {% for equipment, controls in rows %}
+        <tr>
+          <td><a href="{{ equipment.get_absolute_url }}">{{ equipment.code }} · {{ equipment.designation }}</a>
+            <div class="small muted">{{ equipment.get_status_display }}</div>
+          </td>
+          {% for control in controls %}
+            <td>
+              {% if control %}
+                {% if control.next_due_on %}
+                  <strong>{{ control.next_due_on|date:"d/m/Y" }}</strong>
+                  {% if control.next_due_on < today %}<span class="badge-em b-red">{% translate "Échue" %}</span>
+                  {% elif control.next_due_on <= soon %}<span class="badge-em b-orange">{% translate "Dans les 30 jours" %}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="muted">{% translate "Échéance non renseignée" %}</span>
+                {% endif %}
+                <div class="small">
+                  {% if control.report_pdf or control.kind == "vgp" %}
+                    <a href="{% url 'assets:equipment_control_pdf' control.pk %}">{{ control.performed_on|date:"d/m/Y" }}</a>
+                  {% else %}{{ control.performed_on|date:"d/m/Y" }}{% endif %}
+                  · {{ control.get_result_display }}
+                </div>
+              {% else %}
+                <span class="muted">{% translate "Aucun contrôle enregistré" %}</span>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="{{ column_labels|length|add:1 }}" class="empty-state">{% translate "Aucun équipement pour ce filtre." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if is_paginated %}
+  <nav class="mt-3 d-flex align-items-center gap-3" aria-label="{% translate 'Pagination' %}">
+    {% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">{% translate "Précédente" %}</a>{% endif %}
+    <span>{{ page_obj.number }} / {{ paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">{% translate "Suivante" %}</a>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

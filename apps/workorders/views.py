@@ -210,6 +210,7 @@ def correction_list(request):
     ).order_by("-reading_at", "-pk")[:100]
     return render(request, "workorders/corrections.html", {
         "maintenance_entries": maintenance, "readings": readings,
+        "work_orders": WorkOrder.objects.select_related("equipment").order_by("-created_at", "-pk")[:100],
     })
 
 
@@ -224,6 +225,11 @@ def correction_apply(request, kind, pk):
             cancel_maintenance(pk, user=request.user, reason=reason, request=request)
         elif kind == "reading":
             cancel_reading(pk, user=request.user, reason=reason, request=request)
+        elif kind == "workorder":
+            if len(reason.strip()) < 5:
+                raise ValidationError("Indiquez un motif de correction de 5 caracteres minimum.")
+            workorder = get_object_or_404(WorkOrder, pk=pk)
+            services.cancel(workorder, user=request.user, reason=reason)
         else:
             raise Http404
         messages.success(request, "La saisie a ete annulee et conservee dans le journal d'audit.")

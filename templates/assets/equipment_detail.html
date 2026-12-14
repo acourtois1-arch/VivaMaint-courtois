@@ -20,6 +20,9 @@
     </div>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    {% if user.role.code == "admin" %}
+      <a class="btn btn-outline-danger" href="{% url 'workorders:correction_list' %}">Corrections administrateur</a>
+    {% endif %}
     {% if user|can:"assets.manage" %}
       <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Changer l'état" %}</button>
@@ -140,7 +143,7 @@
       {% empty %}
         <p class="muted mb-0">{% translate "Aucun controle enregistre." %}</p>
       {% endfor %}
-      <p class="small muted mt-2 mb-0">{% translate "Les rapports PDF sont a joindre dans l'onglet Documents de l'equipement." %}</p>
+      <p class="small muted mt-2 mb-0">{% translate "Les rapports sont également accessibles dans l’onglet Documents." %}</p>
     </section>
     {% if show_plans %}
     <section class="card-em">
@@ -304,6 +307,16 @@
 {% elif tab == "documents" %}
 <div class="row g-3">
   <div class="col-xl-8">
+    {% if control_reports %}
+      <section class="card-em mb-3">
+        <h2>{% translate "Rapports de contrôle" %}</h2>
+        <ul class="mb-0">
+          {% for control in control_reports %}
+            <li><a href="{% url 'assets:equipment_control_pdf' control.pk %}">{{ control.get_kind_display }} · {{ control.performed_on|date:"d/m/Y" }}</a> · {{ control.get_result_display }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
     <div class="table-wrap">
       <table class="table-em">
         <thead><tr><th>{% translate "Document" %}</th><th>{% translate "Catégorie" %}</th><th>{% translate "Ajouté le" %}</th><th class="num">{% translate "Taille" %}</th><th></th></tr></thead>
@@ -353,5 +366,31 @@
     </tbody>
   </table>
 </div>
+{% endif %}
+
+{% if user.role.code == "admin" %}
+<section class="card-em mt-4">
+  <h2>Administration du matériel</h2>
+  <p class="small muted">Le retrait du parc conserve les VGP, les interventions, les relevés et les documents. La suppression définitive est réservée aux matériels vierges sans historique.</p>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'retire' %}">
+        {% csrf_token %}
+        <label class="form-label" for="retire-reason">Motif de retrait du parc</label>
+        <input id="retire-reason" class="form-control mb-2" name="reason" minlength="5" maxlength="500" required placeholder="Ex. matériel vendu, doublon">
+        <button type="submit" class="btn btn-outline-warning" data-confirm="Retirer ce matériel du parc tout en conservant son historique ?">Retirer du parc</button>
+      </form>
+    </div>
+    <div class="col-md-6">
+      <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'purge' %}">
+        {% csrf_token %}
+        <label class="form-label" for="delete-code">Suppression définitive — code à recopier</label>
+        <input id="delete-code" class="form-control mb-2" name="confirmation" required placeholder="{{ equipment.code }}">
+        <input class="form-control mb-2" name="reason" minlength="5" maxlength="500" required placeholder="Motif de suppression">
+        <button type="submit" class="btn btn-outline-danger" data-confirm="Suppression définitive de ce matériel vierge ? Cette action est irréversible.">Supprimer définitivement</button>
+      </form>
+    </div>
+  </div>
+</section>
 {% endif %}
 {% endblock %}

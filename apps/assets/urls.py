@@ -6,12 +6,14 @@ app_name = "assets"
 
 urlpatterns = [
     path("", views.EquipmentListView.as_view(), name="equipment_list"),
+    path("echeances/", views.ControlDeadlinesView.as_view(), name="control_deadlines"),
     path("export.xlsx", views.EquipmentExportView.as_view(), name="equipment_export"),
     path("<int:pk>/fiche.pdf", views.equipment_pdf, name="equipment_pdf"),
     path("etiquettes-qr/", views.equipment_qr_labels, name="equipment_qr_labels"),
     path("nouveau/", views.EquipmentCreateView.as_view(), name="equipment_create"),
     path("<int:pk>/", views.EquipmentDetailView.as_view(), name="equipment_detail"),
     path("<int:pk>/modifier/", views.EquipmentUpdateView.as_view(), name="equipment_update"),
+    path("<int:pk>/administration/<str:action>/", views.equipment_admin_action, name="equipment_admin_action"),
     path("<int:pk>/controles/nouveau/", views.EquipmentControlCreateView.as_view(), name="equipment_control_create"),
     path("controles/<int:pk>/modifier/", views.EquipmentControlUpdateView.as_view(), name="equipment_control_update"),
     path("controles/<int:pk>/rapport.pdf", views.equipment_control_pdf, name="equipment_control_pdf"),
