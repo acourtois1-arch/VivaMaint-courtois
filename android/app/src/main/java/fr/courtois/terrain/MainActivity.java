@@ -363,16 +363,26 @@ public class MainActivity extends AppCompatActivity {
         button("Retour",this::showHome);
     }
     private void form(String title,String[] names,boolean[] secret,FormSubmit submit){
-        LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(22,0,22,0);
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(20),dp(10),dp(20),dp(15));
         EditText[] fields=new EditText[names.length];
-        for(int i=0;i<names.length;i++)fields[i]=field(layout,names[i],secret!=null&&secret[i]);
-        new AlertDialog.Builder(this).setTitle(title).setView(layout)
-                .setPositiveButton("Enregistrer",(d,w)->{
-                    try{String[] values=new String[fields.length];
-                        for(int i=0;i<fields.length;i++)values[i]=fields[i].getText().toString().trim();
-                        submit.submit(values);showHome();
-                    }catch(Exception e){message("Saisie invalide : "+e.getMessage());}
-                }).setNegativeButton("Annuler",null).show();
+        for(int i=0;i<names.length;i++){
+            fields[i]=field(layout,names[i],secret!=null&&secret[i]);
+            if(names[i].startsWith("Date (") || names[i].startsWith("Date du controle"))
+                fields[i].setText(new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.FRANCE).format(new Date()));
+        }
+        ScrollView scroll=new ScrollView(this);scroll.addView(layout);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(scroll)
+                .setPositiveButton("Enregistrer",null).setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(unused->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                String[] values=new String[fields.length];
+                for(int i=0;i<fields.length;i++)values[i]=fields[i].getText().toString().trim();
+                submit.submit(values);
+                dialog.dismiss();showHome();
+            }catch(Exception e){message("Saisie invalide : "+e.getMessage());}
+        }));
+        dialog.show();
     }
     private interface FormSubmit{void submit(String[] fields)throws Exception;}
     private void maintenance(JSONObject eq){
