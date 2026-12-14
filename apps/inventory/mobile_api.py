@@ -11,7 +11,7 @@ from rest_framework.response import Response
 
 from apps.accounts.permissions import HasCapability
 from apps.core.api import TenantAPIMixin
-from .models import Item, ItemBarcode, StockLevel, Warehouse
+from .models import Item, ItemBarcode, StockLevel, StockMovement, Warehouse
 
 
 class BarcodeSerializer(serializers.ModelSerializer):
