@@ -100,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
         iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.3.1-beta.1");
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.4.0-beta.1");
         kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
         heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
