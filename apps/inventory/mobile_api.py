@@ -73,6 +73,39 @@ class ItemMobileViewSet(TenantAPIMixin, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(item).data)
 
 
+class MobileMovementSerializer(serializers.ModelSerializer):
+    item_reference = serializers.CharField(source="item.reference", read_only=True)
+    warehouse_code = serializers.CharField(source="warehouse.code", read_only=True)
+    equipment_code = serializers.CharField(source="equipment.code", read_only=True, allow_null=True)
+
+    class Meta:
+        model = StockMovement
+        fields = ["id", "number", "kind", "item", "item_reference", "warehouse",
+                  "warehouse_code", "equipment", "equipment_code", "quantity",
+                  "reason", "document", "moved_at"]
+
+
+class MobileMovementViewSet(TenantAPIMixin, viewsets.ReadOnlyModelViewSet):
+    permission_classes = [HasCapability]
+    read_capability = "inventory.view"
+    serializer_class = MobileMovementSerializer
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        queryset = StockMovement.objects.select_related("item", "warehouse", "equipment").order_by("-moved_at", "-pk")
+        item_id = self.request.query_params.get("item")
+        equipment_id = self.request.query_params.get("equipment")
+        if item_id:
+            if not item_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(item_id=int(item_id))
+        if equipment_id:
+            if not equipment_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(equipment_id=int(equipment_id))
+        return queryset
+
+
 class WarehouseMobileViewSet(TenantAPIMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [HasCapability]
     read_capability = "inventory.view"
