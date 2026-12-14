@@ -46,6 +46,7 @@ public final class SyncWorker extends Worker {
             db.putItems(items);
             db.putWarehouses(warehouses);
             db.putControls(controls);
+            db.putMovements(movements);
             context.getSharedPreferences("terrain",Context.MODE_PRIVATE).edit()
                     .putLong("last_sync",System.currentTimeMillis()).apply();
             return Result.success();
