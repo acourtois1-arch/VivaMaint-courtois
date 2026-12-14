@@ -27,7 +27,7 @@ def env_list(name, default=""):
 
 
 # Version affichée dans l'application (« À propos », menu) ; suivre docs/CHANGELOG.md.
-EASYMAINT_VERSION = "Courtois 0.3.2-beta.1"
+EASYMAINT_VERSION = "Courtois 0.4.0-beta.1"
 # Adresse publique du code source (dépôt Git). La licence AGPL-3.0 impose de proposer le code source
 # aux utilisateurs d'une version modifiée accessible par le réseau : la page « À propos » l'affiche.
 EASYMAINT_SOURCE_URL = env("EASYMAINT_SOURCE_URL", "https://github.com/acourtois1-arch/VivaMaint-courtois")
