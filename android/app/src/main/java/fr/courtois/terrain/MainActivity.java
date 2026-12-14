@@ -180,7 +180,8 @@ public class MainActivity extends AppCompatActivity {
         tile(actions,"▣","Scanner","QR machine ou code-barres",this::scan,true);
         tile(actions,"⚙","Machines","Parc et maintenance",()->search(true),false);
         tile(actions,"▤","Articles","Catalogue et magasin",()->search(false),false);
-        tile(actions,"＋","Nouvel article","Creer une reference",()->articleEditor(null),false);
+        if(PermissionsStore.can(this,"inventory_manage"))
+            tile(actions,"＋","Nouvel article","Creer une reference",()->articleEditor(null),false);
         sectionTitle("Suivi et connexion");
         GridLayout tools=grid();
         tile(tools,"↻","Synchroniser","Envoyer et recevoir",()->{
@@ -251,6 +252,7 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("Connexion",(d,w)->background(()->{
                     JSONObject result=ApiClient.login(this,username.getText().toString().trim(),password.getText().toString());
                     SecureToken.save(this,result.getString("token"));
+                    PermissionsStore.save(this,result);
                 },()->{SyncWorker.schedule(this);showHome();}))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -260,7 +262,7 @@ public class MainActivity extends AppCompatActivity {
                 .setMessage("Effacer les fiches locales et revoquer l'acces de ce telephone ?")
                 .setPositiveButton("Deconnecter",(d,w)->background(()->{
                     try{ApiClient.logout(this);}catch(Exception ignored){}
-                    SecureToken.clear(this);db.clearCache();
+                    SecureToken.clear(this);PermissionsStore.clear(this);db.clearCache();
                 },this::showHome))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -317,7 +319,8 @@ public class MainActivity extends AppCompatActivity {
         }
         sectionTitle("Actions sur cette machine");
         GridLayout action=grid();
-        tile(action,"🔧","Maintenance","Vidange, filtre, piece...",()->maintenance(eq),true);
+        if(PermissionsStore.can(this,"maintenance_record"))
+            tile(action,"🔧","Maintenance","Vidange, filtre, piece...",()->maintenance(eq),true);
         tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
         if(meters!=null && meters.length()>0)
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
@@ -345,12 +348,16 @@ public class MainActivity extends AppCompatActivity {
         }
         sectionTitle("Operations de magasin");
         GridLayout actions=grid();
-        tile(actions,"↗","Sortie stock","Associer au materiel",()->stock(item,false),true);
-        tile(actions,"↙","Entree stock","Reception fournisseur",()->stock(item,true),false);
+        if(PermissionsStore.can(this,"stock_move")){
+            tile(actions,"↗","Sortie stock","Associer au materiel",()->stock(item,false),true);
+            tile(actions,"↙","Entree stock","Reception fournisseur",()->stock(item,true),false);
+        }
         sectionTitle("Fiche article");
-        GridLayout management=grid();
-        tile(management,"✎","Modifier","Designation, prix, code...",()->articleEditor(item),false);
-        tile(management,"⊘","Archiver","Retirer du catalogue",()->archiveArticle(item),false);
+        if(PermissionsStore.can(this,"inventory_manage")){
+            GridLayout management=grid();
+            tile(management,"✎","Modifier","Designation, prix, code...",()->articleEditor(item),false);
+            tile(management,"⊘","Archiver","Retirer du catalogue",()->archiveArticle(item),false);
+        }
         List<JSONObject> moves=db.movementHistory(item.optInt("id"));
         if(!moves.isEmpty())label("Historique des mouvements (derniere synchronisation)");
         for(JSONObject movement:moves){
