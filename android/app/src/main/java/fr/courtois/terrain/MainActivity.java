@@ -396,10 +396,12 @@ public class MainActivity extends AppCompatActivity {
         String[] types={"Vidange / lubrification","Remplacement de filtre","Changement de piece",
                         "Inspection / entretien","Reparation","Autre operation"};
         String[] codes={"oil","filter","part","inspection","repair","other"};
+        boolean canStock=PermissionsStore.can(this,"stock_move");
         new AlertDialog.Builder(this).setTitle("Nouvelle maintenance • "+eq.optString("code"))
             .setItems(types,(dialog,selected)->form("Travaux realises",
-                new String[]{"Date (AAAA-MM-JJ)","Description des travaux","Compteur (facultatif)",
-                             "Reference de piece (facultatif)","Quantite utilisee","Code magasin"},
+                canStock?new String[]{"Date (AAAA-MM-JJ)","Description des travaux","Compteur (facultatif)",
+                                      "Reference de piece (facultatif)","Quantite utilisee","Code magasin"}:
+                         new String[]{"Date (AAAA-MM-JJ)","Description des travaux","Compteur (facultatif)"},
                 null,values->{
                     if(!values[0].matches("\\d{4}-\\d{2}-\\d{2}"))
                         throw new Exception("Saisir une date AAAA-MM-JJ");
@@ -408,7 +410,7 @@ public class MainActivity extends AppCompatActivity {
                     x.put("equipment_id",eq.getInt("id"));x.put("kind",codes[selected]);
                     x.put("performed_on",values[0]);x.put("description",values[1]);
                     if(!values[2].isEmpty())x.put("meter_value",values[2]);
-                    if(!values[3].isEmpty()){
+                    if(canStock && !values[3].isEmpty()){
                         JSONObject item=db.findItem(values[3]);
                         if(item==null)throw new Exception("Article introuvable : "+values[3]);
                         JSONObject warehouse=null;
@@ -420,7 +422,7 @@ public class MainActivity extends AppCompatActivity {
                             throw new Exception("Quantite de piece obligatoire et positive");
                         x.put("item_id",item.getInt("id"));x.put("warehouse_id",warehouse.getInt("id"));
                         x.put("quantity",values[4]);
-                    }else if(!values[4].isEmpty() || !values[5].isEmpty())
+                    }else if(canStock && (!values[4].isEmpty() || !values[5].isEmpty()))
                         throw new Exception("Indiquez une reference article pour consommer du stock");
                     db.enqueue("maintenance.record",x);SyncWorker.enqueue(this);
                     message("Maintenance enregistree en attente de synchronisation");
@@ -432,7 +434,7 @@ public class MainActivity extends AppCompatActivity {
         boolean editing=original!=null;
         String[] fields={"Reference","Designation","Marque","Unite : u / jeu / paire / boite / m / kg / l",
                          "Prix unitaire","Stock minimum","Stock maximum (facultatif)",
-                         "Code-barres (facultatif)","Notes"};
+                         "Code-barres a ajouter (ancien conserve)","Notes"};
         LinearLayout layout=new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(8),dp(18),dp(8));
         EditText[] entries=new EditText[fields.length];
