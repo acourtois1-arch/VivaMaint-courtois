@@ -135,6 +135,10 @@ public final class ApiClient {
         }finally{conn.disconnect();}
     }
 
+    public static JSONObject getObject(Context context,String path)throws Exception{
+        return (JSONObject)request(context,path,"GET",null,true);
+    }
+
     public static JSONObject command(Context context,JSONObject operation)throws Exception{
         return (JSONObject)request(context,"/api/v1/mobile/operations/","POST",operation,true);
     }
