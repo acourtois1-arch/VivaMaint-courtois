@@ -28,7 +28,7 @@ from apps.assets.services import record_reading
 from apps.core.api import TenantAPIMixin
 from apps.core.models import AuditLog
 from apps.core.services import log_action
-from apps.inventory.models import Item, ItemBarcode, StockLevel, Warehouse
+from apps.inventory.models import Item, ItemBarcode, StockLevel, WorkOrderPart, Warehouse
 from apps.inventory import services as stock_services
 from apps.workorders import services as work_services
 from apps.workorders.models import Priority
@@ -256,6 +256,8 @@ def _execute(kind, payload, user):
             else:
                 if StockLevel.objects.filter(item=obj, quantity__gt=0).exists():
                     raise DjangoValidationError({"item": "Stock encore positif : vider ou transferer le stock avant archivage."})
+                if WorkOrderPart.objects.filter(item=obj, status__in=WorkOrderPart.OPEN_STATUSES).exists():
+                    raise DjangoValidationError({"item": "Une demande de piece est encore ouverte sur un ordre de travail."})
                 obj.is_active = False
                 obj.save(update_fields=["is_active", "updated_at"])
                 log_action(AuditLog.Action.UPDATE, user=user, obj=obj,
