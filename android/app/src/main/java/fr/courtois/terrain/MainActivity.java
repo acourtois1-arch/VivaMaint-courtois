@@ -16,6 +16,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.widget.ImageView;
 import android.content.Intent;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -95,7 +97,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
         iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.3.0-beta.1");
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.3.1-beta.1");
         kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
         heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
@@ -178,8 +180,8 @@ public class MainActivity extends AppCompatActivity {
         sectionTitle("Actions rapides");
         GridLayout actions=grid();
         tile(actions,"▣","Scanner","QR machine ou code-barres",this::scan,true);
-        tile(actions,"⚙","Machines","Parc et maintenance",()->search(true),false);
-        tile(actions,"▤","Articles","Catalogue et magasin",()->search(false),false);
+        tile(actions,"⚙","Machines","Parc et maintenance",()->catalog(true),false);
+        tile(actions,"▤","Articles","Catalogue et magasin",()->catalog(false),false);
         if(PermissionsStore.can(this,"inventory_manage"))
             tile(actions,"＋","Nouvel article","Creer une reference",()->articleEditor(null),false);
         sectionTitle("Suivi et connexion");
@@ -283,29 +285,122 @@ public class MainActivity extends AppCompatActivity {
         if(x!=null){selectedItem=x;itemPage();return;}
         message("Code inconnu dans le cache. Synchronisez le catalogue.");
     }
-    private void search(boolean equipment){
-        EditText input=new EditText(this);input.setHint("Code, reference, immatriculation ou nom");
-        new AlertDialog.Builder(this).setTitle(equipment?"Rechercher un equipement":"Rechercher un article")
-                .setView(input).setPositiveButton("Rechercher",(d,w)->{
-                    String query=input.getText().toString().trim().toLowerCase();
-                    if(query.isEmpty())return;
-                    JSONObject direct=equipment?db.findEquipment(input.getText().toString().trim()):db.findItem(input.getText().toString().trim());
-                    if(direct!=null){if(equipment){selectedEquipment=direct;equipmentPage();}else{selectedItem=direct;itemPage();}return;}
-                    List<JSONObject> results=new ArrayList<>();
-                    for(JSONObject obj:db.list(equipment?"equipment":"items",10000)){
-                        if(obj.toString().toLowerCase().contains(query))results.add(obj);
-                        if(results.size()>=50)break;
-                    }
-                    if(results.isEmpty()){message("Aucun resultat en cache.");return;}
-                    String[] labels=new String[results.size()];
-                    for(int i=0;i<results.size();i++)labels[i]=labelOf(results.get(i),equipment);
-                    new AlertDialog.Builder(this).setTitle("Resultats")
-                            .setItems(labels,(dd,index)->{
-                                if(equipment){selectedEquipment=results.get(index);equipmentPage();}
-                                else{selectedItem=results.get(index);itemPage();}
-                            }).show();
-                }).setNegativeButton("Annuler",null).show();
+    /** Ouvre directement la liste complete ; filtre localement au fil de la frappe. */
+    private void catalog(boolean equipment){
+        page(equipment?"Machines et engins":"Articles et magasin");
+        sectionTitle(equipment?"Parc materiel":"Catalogue articles");
+
+        EditText searchField=new EditText(this);
+        searchField.setSingleLine(true);
+        searchField.setTextSize(16);
+        searchField.setHint(equipment?"Rechercher : nom, code, immatriculation...":
+                                      "Rechercher : article, reference, code-barres...");
+        searchField.setInputType(InputType.TYPE_CLASS_TEXT);
+        searchField.setPadding(dp(18),dp(13),dp(18),dp(13));
+        GradientDrawable searchBg=new GradientDrawable();
+        searchBg.setColor(Color.WHITE);
+        searchBg.setCornerRadius(dp(18));
+        searchBg.setStroke(dp(1),Color.rgb(197,215,234));
+        searchField.setBackground(searchBg);
+        LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,-2);
+        searchParams.setMargins(0,dp(4),0,dp(12));
+        body.addView(searchField,searchParams);
+
+        TextView summary=new TextView(this);
+        summary.setTextSize(13);summary.setTextColor(Color.rgb(89,108,130));
+        summary.setPadding(dp(5),dp(2),dp(5),dp(9));
+        body.addView(summary);
+
+        LinearLayout results=new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        body.addView(results);
+        Button more=new Button(this);
+        more.setText("Afficher les suivants");
+        more.setAllCaps(false);
+        more.setTextColor(Color.rgb(8,45,87));
+        body.addView(more);
+        final int[] offset={0};
+        final String[] currentTerm={""};
+        Runnable refresh=()->{
+            offset[0]=0;
+            results.removeAllViews();
+            currentTerm[0]=searchField.getText().toString().trim();
+            appendCatalogPage(equipment,currentTerm[0],results,summary,more,offset);
+        };
+        searchField.addTextChangedListener(new TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count){}
+            @Override public void afterTextChanged(Editable s){refresh.run();}
+        });
+        more.setOnClickListener(v->appendCatalogPage(
+                equipment,currentTerm[0],results,summary,more,offset));
+        refresh.run();
+        button("Retour au tableau de bord",this::showHome);
     }
+
+    private void appendCatalogPage(boolean equipment,String term,LinearLayout container,
+                                   TextView summary,Button more,int[] offset){
+        final int PAGE_SIZE=40;
+        List<JSONObject> rows=db.searchCatalog(equipment,term,PAGE_SIZE,offset[0]);
+        for(JSONObject data:rows){
+            LinearLayout card=new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(17),dp(13),dp(15),dp(12));
+            GradientDrawable shape=new GradientDrawable();
+            shape.setColor(Color.WHITE);
+            shape.setCornerRadius(dp(14));
+            shape.setStroke(dp(1),Color.rgb(222,231,242));
+            card.setBackground(shape);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+            params.setMargins(0,0,0,dp(8));
+            container.addView(card,params);
+
+            TextView primary=new TextView(this);
+            primary.setText(data.optString(equipment?"code":"reference","")+"  •  "+
+                            data.optString("designation",""));
+            primary.setTextSize(15);
+            primary.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            primary.setTextColor(Color.rgb(8,45,87));
+            card.addView(primary);
+            TextView secondary=new TextView(this);
+            if(equipment){
+                String plate=data.optString("registration_plate","");
+                String kind=data.optString("asset_kind","");
+                secondary.setText((plate.isEmpty()?"":plate+"  •  ")+kind);
+            }else{
+                JSONArray stocks=data.optJSONArray("stock_levels");
+                double total=0;
+                if(stocks!=null)for(int i=0;i<stocks.length();i++)
+                    total+=stocks.optJSONObject(i).optDouble("quantity",0);
+                secondary.setText("Stock : "+String.format(java.util.Locale.FRANCE,"%.2f",total)+
+                                  "  •  Unite : "+data.optString("unit","u"));
+            }
+            secondary.setTextSize(12);
+            secondary.setTextColor(Color.rgb(94,112,133));
+            secondary.setPadding(0,dp(4),0,0);
+            card.addView(secondary);
+            card.setClickable(true);card.setFocusable(true);
+            card.setOnClickListener(v->{
+                if(equipment){selectedEquipment=data;equipmentPage();}
+                else{selectedItem=data;itemPage();}
+            });
+        }
+        offset[0]+=rows.size();
+        summary.setText(term.isEmpty()?
+                "Catalogue local : "+db.count(equipment?"equipment":"items")+" fiches":
+                offset[0]+" resultat(s) affiches pour « "+term+" »");
+        if(rows.isEmpty()&&offset[0]==0){
+            TextView empty=new TextView(this);
+            empty.setText(term.isEmpty()?"Aucune fiche en cache. Lancez une synchronisation.":
+                                        "Aucun resultat. Essayez un autre code ou mot-cle.");
+            empty.setTextSize(14);
+            empty.setTextColor(Color.rgb(94,112,133));
+            empty.setPadding(dp(8),dp(22),dp(8),dp(22));
+            container.addView(empty);
+        }
+        more.setVisibility(rows.size()==PAGE_SIZE?View.VISIBLE:View.GONE);
+    }
+
     private void equipmentPage(){
         final JSONObject eq=selectedEquipment;
         page("Equipement "+eq.optString("code"));
@@ -339,7 +434,8 @@ public class MainActivity extends AppCompatActivity {
                   line.optString("item_reference")+" × "+line.optString("quantity"))+
                   (line.isNull("meter_value")?"":"\nCompteur : "+line.optString("meter_value")));
         }
-        button("Retour",this::showHome);
+        button("Retour aux machines",()->catalog(true));
+        button("Accueil",this::showHome);
     }
     private void itemPage(){
         JSONObject item=selectedItem;
@@ -371,7 +467,8 @@ public class MainActivity extends AppCompatActivity {
                     "   "+movement.optString("warehouse_code")+
                     (movement.isNull("equipment")?"":"  → "+movement.optString("equipment_code")));
         }
-        button("Retour",this::showHome);
+        button("Retour aux articles",()->catalog(false));
+        button("Accueil",this::showHome);
     }
     private void form(String title,String[] names,boolean[] secret,FormSubmit submit){
         LinearLayout layout=new LinearLayout(this);
