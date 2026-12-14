@@ -110,6 +110,9 @@
             {% if control.next_due_on %} · {% translate "Prochaine echeance" %} {{ control.next_due_on|date:"d/m/Y" }}{% endif %}
             {% if control.report_reference %} · {{ control.report_reference }}{% endif %}
           </div>
+          {% if control.report_pdf or control.kind == 'vgp' %}
+            <a class="small" href="{% url 'assets:equipment_control_pdf' control.pk %}">Télécharger le rapport PDF</a>
+          {% endif %}
           {% if user|can:"assets.manage" %}
             <a class="small" href="{% url 'assets:equipment_control_update' control.pk %}">{% translate "Modifier" %}</a>
           {% endif %}
