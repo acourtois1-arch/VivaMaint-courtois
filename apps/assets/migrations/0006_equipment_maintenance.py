@@ -7,7 +7,7 @@ from django.conf import settings
 class Migration(migrations.Migration):
     dependencies = [
         ("assets", "0005_control_pdf_checklists"),
-        ("inventory", "0001_initial"),
+        ("inventory", "0003_item_barcode"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
