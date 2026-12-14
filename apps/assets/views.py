@@ -433,7 +433,7 @@ def equipment_admin_action(request, pk, action):
         has_dependencies = any(
             model is not Equipment and objects
             for model, objects in collector.data.items()
-        ) or bool(collector.fast_deletes)
+        ) or any(queryset.exists() for queryset in collector.fast_deletes)
         if has_dependencies:
             messages.error(request, "Des donnees liees existent. Seul un materiel vierge peut etre supprime.")
             return redirect("assets:equipment_detail", pk=pk)
