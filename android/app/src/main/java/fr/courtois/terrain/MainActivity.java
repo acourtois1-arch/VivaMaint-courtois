@@ -1,6 +1,9 @@
 package fr.courtois.terrain;
 
 import android.os.Bundle;
+import android.app.DatePickerDialog;
+import java.util.Calendar;
+import java.util.function.Consumer;
 import android.net.Uri;
 import android.widget.Spinner;
 import android.widget.ArrayAdapter;
@@ -470,14 +473,108 @@ public class MainActivity extends AppCompatActivity {
         button("Retour aux articles",()->catalog(false));
         button("Accueil",this::showHome);
     }
+    private void selectCachedArticle(EditText target){
+        LinearLayout wrapper=new LinearLayout(this);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        wrapper.setPadding(dp(18),dp(10),dp(18),dp(10));
+        EditText search=field(wrapper,"Rechercher un article / code-barres",false);
+        LinearLayout matches=new LinearLayout(this);matches.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+        scroll.addView(matches);
+        wrapper.addView(scroll,new LinearLayout.LayoutParams(-1,dp(300)));
+        AlertDialog picker=new AlertDialog.Builder(this).setTitle("Choisir une piece")
+            .setView(wrapper).setNegativeButton("Annuler",null).create();
+        Runnable refresh=()->{
+            matches.removeAllViews();
+            List<JSONObject> items=db.searchCatalog(false,search.getText().toString(),35,0);
+            if(items.isEmpty()){
+                TextView empty=new TextView(this);empty.setText("Aucun article en cache");
+                matches.addView(empty);
+            }
+            for(JSONObject item:items){
+                Button row=new Button(this);
+                row.setAllCaps(false);row.setText(labelOf(item,false));
+                matches.addView(row);
+                row.setOnClickListener(v->{
+                    target.setText(item.optString("reference"));picker.dismiss();
+                });
+            }
+        };
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(Editable s){refresh.run();}
+        });
+        picker.show();refresh.run();
+    }
+
+    private void chooseWarehouse(EditText target){
+        List<JSONObject> warehouses=db.list("warehouses",1000);
+        String[] names=new String[warehouses.size()];
+        for(int i=0;i<names.length;i++)
+            names[i]=warehouses.get(i).optString("code")+" - "+
+                     warehouses.get(i).optString("name");
+        new AlertDialog.Builder(this).setTitle("Magasin")
+            .setItems(names,(d,i)->target.setText(warehouses.get(i).optString("code")))
+            .setNegativeButton("Annuler",null).show();
+    }
+
+    private void chooseDate(EditText target){
+        Calendar cal=Calendar.getInstance();
+        try{
+            String[] bits=target.getText().toString().split("-");
+            if(bits.length==3)cal.set(Integer.parseInt(bits[0]),Integer.parseInt(bits[1])-1,Integer.parseInt(bits[2]));
+        }catch(Exception ignored){}
+        new DatePickerDialog(this,(picker,y,m,d)->target.setText(String.format(
+                java.util.Locale.ROOT,"%04d-%02d-%02d",y,m+1,d)),
+                cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH)).show();
+    }
+
+    private void chooseValue(EditText target,String title,String[] values){
+        new AlertDialog.Builder(this).setTitle(title).setItems(values,(dialog,index)->target.setText(values[index]))
+                .setNegativeButton("Annuler",null).show();
+    }
+
+    private String addMonths(String date,int months)throws Exception{
+        String[] v=date.split("-");
+        if(v.length!=3)throw new Exception("Date de verification invalide");
+        Calendar cal=new java.util.GregorianCalendar();
+        cal.setLenient(false);
+        cal.set(Integer.parseInt(v[0]),Integer.parseInt(v[1])-1,Integer.parseInt(v[2]));
+        int day=cal.get(Calendar.DAY_OF_MONTH);
+        cal.set(Calendar.DAY_OF_MONTH,1);
+        cal.add(Calendar.MONTH,months);
+        day=Math.min(day,cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+        cal.set(Calendar.DAY_OF_MONTH,day);
+        return String.format(java.util.Locale.ROOT,"%04d-%02d-%02d",cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));
+    }
+
     private void form(String title,String[] names,boolean[] secret,FormSubmit submit){
         LinearLayout layout=new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(20),dp(10),dp(20),dp(15));
         EditText[] fields=new EditText[names.length];
         for(int i=0;i<names.length;i++){
             fields[i]=field(layout,names[i],secret!=null&&secret[i]);
-            if(names[i].startsWith("Date (") || names[i].startsWith("Date du controle"))
+            String name=names[i];
+            if(name.startsWith("Date (") || name.startsWith("Date du controle")){
                 fields[i].setText(new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.FRANCE).format(new Date()));
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fields[i]));
+            }else if(name.startsWith("Prochaine echeance manuelle")){
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fields[i]));
+            }else if(name.startsWith("Reference de piece")){
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->selectCachedArticle(fields[i]));
+            }else if(name.equals("Code magasin")){
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseWarehouse(fields[i]));
+            }else if(name.startsWith("Resultat du controle")){
+                fields[i].setFocusable(false);
+                fields[i].setOnClickListener(v->chooseValue(fields[i],"Resultat",
+                    new String[]{"Conforme","Avec observations","Non conforme"}));
+            }else if(name.startsWith("Periodicite")){
+                fields[i].setFocusable(false);
+                fields[i].setOnClickListener(v->chooseValue(fields[i],"Prochaine verification",
+                    new String[]{"3 mois","6 mois","12 mois","24 mois","Manuelle"}));
+            }
         }
         ScrollView scroll=new ScrollView(this);scroll.addView(layout);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(scroll)
