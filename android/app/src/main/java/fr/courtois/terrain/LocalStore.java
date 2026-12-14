@@ -147,9 +147,13 @@ public final class LocalStore extends SQLiteOpenHelper {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM "+table,null)){return c.moveToFirst()?c.getInt(0):0;}
     }
     public synchronized String enqueue(String kind, JSONObject payload){
+        return enqueue(kind,payload,"");
+    }
+    public synchronized String enqueue(String kind, JSONObject payload,String attachmentPath){
         String id=UUID.randomUUID().toString();
         ContentValues cv=new ContentValues();cv.put("uuid",id);cv.put("kind",kind);
-        cv.put("payload",payload.toString());getWritableDatabase().insertOrThrow("pending",null,cv);
+        cv.put("payload",payload.toString());cv.put("attachment_path",attachmentPath);
+        getWritableDatabase().insertOrThrow("pending",null,cv);
         return id;
     }
     public synchronized List<JSONObject> pending(){
