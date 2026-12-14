@@ -28,6 +28,9 @@ public final class LocalStore extends SQLiteOpenHelper {
         if(oldVersion < 2) {
             db.execSQL("CREATE TABLE IF NOT EXISTS movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
         }
+        if(oldVersion < 3) {
+            db.execSQL("ALTER TABLE pending ADD COLUMN attachment_path TEXT DEFAULT ''");
+        }
     }
 
     private static void put(SQLiteDatabase db, String table, ContentValues cv) {
