@@ -90,6 +90,23 @@ def generate_internal_vgp_report(control):
                 for idx in group_rows
             ]))
         story.append(table)
+        anomalies = []
+        for point in template["items"]:
+            key, label = point[0], point[1]
+            values = control.checklist.get(key, {})
+            if values.get("state") in {"NS", "NV"} or values.get("test_state") in {"NS", "NV"}:
+                anomalies.append((label, values))
+        if anomalies:
+            story.append(Spacer(1, 5*mm))
+            story.append(Paragraph("Anomalies et points non verifies", styles["Heading3"]))
+            for index, (label, values) in enumerate(anomalies, 1):
+                description = "%s. %s — Etat : %s" % (
+                    index, esc(label), esc(values.get("state", "NV")))
+                if dual:
+                    description += " | Essai : %s" % esc(values.get("test_state", "NV"))
+                if values.get("note"):
+                    description += " | Observation : %s" % esc(values["note"])
+                story.append(Paragraph(description, styles["CourtoisSmall"]))
         story.append(Spacer(1, 5*mm))
         story.append(Paragraph("S = satisfaisant | NS = non satisfaisant | SO = sans objet | "
                                "NV = non verifie | NA = non applicable", styles["CourtoisSmall"]))
