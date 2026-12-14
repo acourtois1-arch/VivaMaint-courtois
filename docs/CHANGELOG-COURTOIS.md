@@ -1,5 +1,20 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.3.0-beta.1 (en developpement)
+
+- Nouvelle interface Android : accueil en tableau de bord a tuiles 2 colonnes, boutons et champs ameliores.
+- Ecran Parametres dedie : serveur HTTPS, connexion, deconnexion, synchronisation et file d'attente.
+- Maintenance depuis la fiche machine (vidange, filtre, piece, inspection, reparation) avec date, travaux et compteur.
+- Sortie de piece facultative dans la meme transaction : stock actualise et lie au materiel et a l'historique.
+- Historique des entretiens consultable sur Android hors connexion et sur la fiche equipement web.
+- Catalogue articles Android : creer, modifier, archiver (suppression logique), prix, unite, min/max, note, code-barres.
+- Controle de concurrence : une modification hors connexion n'ecrase pas une fiche deja changee par un autre utilisateur.
+- Droits de gestion article, stock et maintenance respectes dans l'interface et verifies au serveur.
+- Synchronisation hors connexion : journal maintenance et commandes articles avec UUID stables.
+- Migration assets 0006, Android SQLite v5 ; recette CI et tests sur branche de travail.
+
+**Attention :** l'archivage d'un article ne supprime pas ses mouvements historiques. Aucune mise en production avant verification de la CI et sauvegarde des donnees.
+
 ## 0.2.0-beta.1 (en developpement)
 
 - Version distincte de VivaMaint amont : Courtois GMAO et Courtois Terrain.

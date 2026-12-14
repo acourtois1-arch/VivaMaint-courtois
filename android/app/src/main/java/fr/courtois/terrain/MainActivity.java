@@ -20,6 +20,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.GridLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -94,7 +95,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
         iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.2.0-beta.1");
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.3.0-beta.1");
         kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
         heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
@@ -112,11 +113,45 @@ public class MainActivity extends AppCompatActivity {
         lp.setMargins(0,0,0,9);body.addView(t,lp);
     }
     private void button(String text,Runnable action){
-        Button b=new Button(this);b.setText(text);
-        b.setAllCaps(false);b.setTextSize(16);b.setTextColor(Color.rgb(8,45,87));
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);
+        b.setTextSize(15);b.setTextColor(Color.rgb(8,45,87));
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        GradientDrawable bg=new GradientDrawable();bg.setColor(Color.WHITE);
+        bg.setStroke(dp(1),Color.rgb(197,215,234));bg.setCornerRadius(dp(15));
+        b.setBackground(bg);b.setMinHeight(dp(52));b.setElevation(dp(2));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0,3,0,6);body.addView(b,lp);b.setOnClickListener(v->action.run());
+        lp.setMargins(0,dp(4),0,dp(7));body.addView(b,lp);b.setOnClickListener(v->action.run());
+    }
+    private int dp(int px){return Math.round(px*getResources().getDisplayMetrics().density);}
+    private void sectionTitle(String value){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(18);
+        t.setTextColor(Color.rgb(8,45,87));t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setPadding(dp(3),dp(13),0,dp(9));body.addView(t);
+    }
+    private GridLayout grid(){
+        GridLayout g=new GridLayout(this);g.setColumnCount(2);body.addView(g);
+        return g;
+    }
+    private void tile(GridLayout grid,String glyph,String title,String description,Runnable click,boolean featured){
+        LinearLayout surface=new LinearLayout(this);surface.setOrientation(LinearLayout.VERTICAL);
+        surface.setPadding(dp(14),dp(16),dp(12),dp(14));surface.setMinimumHeight(dp(134));
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(featured?Color.rgb(8,61,108):Color.WHITE);
+        shape.setCornerRadius(dp(17));if(!featured)shape.setStroke(dp(1),Color.rgb(221,231,242));
+        surface.setBackground(shape);surface.setElevation(dp(3));
+        TextView symbol=new TextView(this);symbol.setText(glyph);symbol.setTextSize(27);
+        symbol.setTextColor(featured?Color.rgb(255,172,46):Color.rgb(7,101,186));surface.addView(symbol);
+        TextView heading=new TextView(this);heading.setText(title);heading.setTextSize(16);
+        heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        heading.setTextColor(featured?Color.WHITE:Color.rgb(8,45,87));
+        heading.setPadding(0,dp(6),0,dp(4));surface.addView(heading);
+        TextView hint=new TextView(this);hint.setText(description);hint.setTextSize(12);
+        hint.setTextColor(featured?Color.rgb(214,231,250):Color.rgb(86,106,131));surface.addView(hint);
+        GridLayout.LayoutParams params=new GridLayout.LayoutParams(
+            GridLayout.spec(GridLayout.UNDEFINED),GridLayout.spec(GridLayout.UNDEFINED,1f));
+        params.width=0;params.height=-2;params.setMargins(dp(4),dp(4),dp(4),dp(5));
+        grid.addView(surface,params);
+        surface.setClickable(true);surface.setFocusable(true);surface.setOnClickListener(v->click.run());
     }
     private EditText field(LinearLayout layout,String hint,boolean secret){
         EditText e=new EditText(this);e.setHint(hint);
@@ -135,31 +170,56 @@ public class MainActivity extends AppCompatActivity {
         return x.optString(equipment?"code":"reference")+" - "+x.optString("designation");
     }
     private void showHome(){
-        page("Courtois Terrain");
+        page("Tableau de bord");
+        long last=getSharedPreferences("terrain",MODE_PRIVATE).getLong("last_sync",0);
+        boolean connected=!SecureToken.read(this).isEmpty();
+        label(connected?db.count("equipment")+" machines • "+db.count("items")+" articles • "+
+              db.count("pending")+" en attente":"Hors connexion / deconnecte • consultation du cache");
+        sectionTitle("Actions rapides");
+        GridLayout actions=grid();
+        tile(actions,"▣","Scanner","QR machine ou code-barres",this::scan,true);
+        tile(actions,"⚙","Machines","Parc et maintenance",()->search(true),false);
+        tile(actions,"▤","Articles","Catalogue et magasin",()->search(false),false);
+        if(PermissionsStore.can(this,"inventory_manage"))
+            tile(actions,"＋","Nouvel article","Creer une reference",()->articleEditor(null),false);
+        sectionTitle("Suivi et connexion");
+        GridLayout tools=grid();
+        tile(tools,"↻","Synchroniser","Envoyer et recevoir",()->{
+            SyncWorker.enqueue(this);message("Synchronisation programmee");
+        },false);
+        tile(tools,"◷","En attente",db.count("pending")+" operations locales",this::queue,false);
+        tile(tools,"⚙","Parametres","Serveur et compte",this::settingsPage,false);
+        tile(tools,"ⓘ","Derniere synchro",last==0?"Jamais":
+              DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(last)),
+              this::settingsPage,false);
+    }
+
+    private void settingsPage(){
+        page("Parametres");
+        sectionTitle("Connexion au serveur");
         label("Serveur HTTPS : "+ApiClient.getBase(this));
-        button("Parametres du serveur HTTPS",this::serverSettings);
-        if(SecureToken.read(this).isEmpty()){
-            label("Connexion initiale obligatoire. Les fiches deja telechargees restent accessibles hors reseau, mais les envois necessitent une connexion.");
-            button("Se connecter",this::login);
-        }else{
-            long last=getSharedPreferences("terrain",MODE_PRIVATE).getLong("last_sync",0);
-            label("Equipements en cache : "+db.count("equipment")+" | Articles : "+db.count("items"));
-            label("Operations en attente : "+db.count("pending"));
-            label("Derniere synchro : "+(last==0?"jamais":DateFormat.getDateTimeInstance().format(new Date(last))));
-            button("Synchroniser maintenant",()->{SyncWorker.enqueue(this);message("Synchronisation programmee");});
-        }
-        button("Scanner QR ou code-barres",this::scan);
-        button("Rechercher un equipement",()->search(true));
-        button("Rechercher un article / stock",()->search(false));
-        button("Operations en attente",this::queue);
-        if(!SecureToken.read(this).isEmpty())button("Se deconnecter",this::logout);
+        label("Session : "+(SecureToken.read(this).isEmpty()?"Non connecte":"Connecte"));
+        button("Modifier l'adresse du serveur",this::serverSettings);
+        if(SecureToken.read(this).isEmpty())button("Se connecter",this::login);
+        else button("Se deconnecter",this::logout);
+        sectionTitle("Synchronisation");
+        long last=getSharedPreferences("terrain",MODE_PRIVATE).getLong("last_sync",0);
+        label("Derniere synchro : "+(last==0?"Jamais":DateFormat.getDateTimeInstance().format(new Date(last))));
+        label(db.count("pending")+" operations en attente sur ce telephone");
+        button("Synchroniser maintenant",()->{
+            SyncWorker.enqueue(this);message("Synchronisation programmee");
+        });
+        button("Voir la file d'attente",this::queue);
+        sectionTitle("Application");
+        label("Courtois Terrain v0.3.0-beta.1 • HTTPS uniquement • mode hors connexion");
+        button("Retour au tableau de bord",this::showHome);
     }
     private void serverSettings(){
         EditText url = new EditText(this);
         url.setSingleLine(true);
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         url.setText(ApiClient.getBase(this));
-        new AlertDialog.Builder(this).setTitle("Serveur VivaMaint HTTPS")
+        new AlertDialog.Builder(this).setTitle("Serveur Courtois GMAO HTTPS")
                 .setMessage("Adresse du serveur, par exemple https://gmao.exemple.fr ou https://serveur.exemple.fr:8443. Le certificat HTTPS doit etre valide.")
                 .setView(url)
                 .setPositiveButton("Enregistrer",(d,w)->{
@@ -188,10 +248,11 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(22,0,22,0);
         EditText username=field(form,"Identifiant VivaMaint",false);
         EditText password=field(form,"Mot de passe",true);
-        new AlertDialog.Builder(this).setTitle("Connexion VivaMaint").setView(form)
+        new AlertDialog.Builder(this).setTitle("Connexion Courtois GMAO").setView(form)
                 .setPositiveButton("Connexion",(d,w)->background(()->{
                     JSONObject result=ApiClient.login(this,username.getText().toString().trim(),password.getText().toString());
                     SecureToken.save(this,result.getString("token"));
+                    PermissionsStore.save(this,result);
                 },()->{SyncWorker.schedule(this);showHome();}))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -201,7 +262,7 @@ public class MainActivity extends AppCompatActivity {
                 .setMessage("Effacer les fiches locales et revoquer l'acces de ce telephone ?")
                 .setPositiveButton("Deconnecter",(d,w)->background(()->{
                     try{ApiClient.logout(this);}catch(Exception ignored){}
-                    SecureToken.clear(this);db.clearCache();
+                    SecureToken.clear(this);PermissionsStore.clear(this);db.clearCache();
                 },this::showHome))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -256,9 +317,28 @@ public class MainActivity extends AppCompatActivity {
             JSONObject m=meters.optJSONObject(i);if(m!=null)
                 label("Compteur : "+m.optString("name")+" = "+m.optString("current_value")+" "+m.optString("unit"));
         }
-        button("Declarer une panne",()->request(eq));
-        if(meters!=null && meters.length()>0)button("Saisir compteur heures / km",()->meter(eq,meters));
-        button("Enregistrer un CT / VGP",()->control(eq));
+        sectionTitle("Actions sur cette machine");
+        GridLayout action=grid();
+        if(PermissionsStore.can(this,"maintenance_record"))
+            tile(action,"🔧","Maintenance","Vidange, filtre, piece...",()->maintenance(eq),true);
+        tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
+        if(meters!=null && meters.length()>0)
+            tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
+        tile(action,"✓","CT / VGP","Verifier et joindre PDF",()->control(eq),false);
+        sectionTitle("Historique des maintenances");
+        for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){
+            label("◷ EN ATTENTE • "+pending.optString("performed_on")+" • "+
+                  pending.optString("kind")+"\n"+pending.optString("description"));
+        }
+        List<JSONObject> log=db.maintenanceHistory(eq.optInt("id"));
+        if(log.isEmpty())label("Aucune operation connue dans le cache. Synchronisez pour actualiser.");
+        for(JSONObject line:log){
+            label(line.optString("performed_on")+" • "+line.optString("kind_label")+"\n"+
+                  line.optString("description")+
+                  (line.optString("item_reference").isEmpty()?"":"\nPiece : "+
+                  line.optString("item_reference")+" × "+line.optString("quantity"))+
+                  (line.isNull("meter_value")?"":"\nCompteur : "+line.optString("meter_value")));
+        }
         button("Retour",this::showHome);
     }
     private void itemPage(){
@@ -270,8 +350,18 @@ public class MainActivity extends AppCompatActivity {
             JSONObject line=stock.optJSONObject(i);if(line!=null)label(
                 line.optString("warehouse_name")+" : "+line.optString("quantity")+" - Casier "+line.optString("bin_location"));
         }
-        button("Sortie magasin pour un vehicule / engin",()->stock(item,false));
-        button("Entree magasin",()->stock(item,true));
+        sectionTitle("Operations de magasin");
+        GridLayout actions=grid();
+        if(PermissionsStore.can(this,"stock_move")){
+            tile(actions,"↗","Sortie stock","Associer au materiel",()->stock(item,false),true);
+            tile(actions,"↙","Entree stock","Reception fournisseur",()->stock(item,true),false);
+        }
+        sectionTitle("Fiche article");
+        if(PermissionsStore.can(this,"inventory_manage")){
+            GridLayout management=grid();
+            tile(management,"✎","Modifier","Designation, prix, code...",()->articleEditor(item),false);
+            tile(management,"⊘","Archiver","Retirer du catalogue",()->archiveArticle(item),false);
+        }
         List<JSONObject> moves=db.movementHistory(item.optInt("id"));
         if(!moves.isEmpty())label("Historique des mouvements (derniere synchronisation)");
         for(JSONObject movement:moves){
@@ -284,18 +374,130 @@ public class MainActivity extends AppCompatActivity {
         button("Retour",this::showHome);
     }
     private void form(String title,String[] names,boolean[] secret,FormSubmit submit){
-        LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(22,0,22,0);
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(20),dp(10),dp(20),dp(15));
         EditText[] fields=new EditText[names.length];
-        for(int i=0;i<names.length;i++)fields[i]=field(layout,names[i],secret!=null&&secret[i]);
-        new AlertDialog.Builder(this).setTitle(title).setView(layout)
-                .setPositiveButton("Enregistrer",(d,w)->{
-                    try{String[] values=new String[fields.length];
-                        for(int i=0;i<fields.length;i++)values[i]=fields[i].getText().toString().trim();
-                        submit.submit(values);showHome();
-                    }catch(Exception e){message("Saisie invalide : "+e.getMessage());}
-                }).setNegativeButton("Annuler",null).show();
+        for(int i=0;i<names.length;i++){
+            fields[i]=field(layout,names[i],secret!=null&&secret[i]);
+            if(names[i].startsWith("Date (") || names[i].startsWith("Date du controle"))
+                fields[i].setText(new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.FRANCE).format(new Date()));
+        }
+        ScrollView scroll=new ScrollView(this);scroll.addView(layout);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(scroll)
+                .setPositiveButton("Enregistrer",null).setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(unused->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                String[] values=new String[fields.length];
+                for(int i=0;i<fields.length;i++)values[i]=fields[i].getText().toString().trim();
+                submit.submit(values);
+                dialog.dismiss();showHome();
+            }catch(Exception e){message("Saisie invalide : "+e.getMessage());}
+        }));
+        dialog.show();
     }
     private interface FormSubmit{void submit(String[] fields)throws Exception;}
+    private void maintenance(JSONObject eq){
+        String[] types={"Vidange / lubrification","Remplacement de filtre","Changement de piece",
+                        "Inspection / entretien","Reparation","Autre operation"};
+        String[] codes={"oil","filter","part","inspection","repair","other"};
+        boolean canStock=PermissionsStore.can(this,"stock_move");
+        new AlertDialog.Builder(this).setTitle("Nouvelle maintenance • "+eq.optString("code"))
+            .setItems(types,(dialog,selected)->form("Travaux realises",
+                canStock?new String[]{"Date (AAAA-MM-JJ)","Description des travaux","Compteur (facultatif)",
+                                      "Reference de piece (facultatif)","Quantite utilisee","Code magasin"}:
+                         new String[]{"Date (AAAA-MM-JJ)","Description des travaux","Compteur (facultatif)"},
+                null,values->{
+                    if(!values[0].matches("\\d{4}-\\d{2}-\\d{2}"))
+                        throw new Exception("Saisir une date AAAA-MM-JJ");
+                    if(values[1].isEmpty())throw new Exception("Precisez les travaux realises");
+                    JSONObject x=new JSONObject();
+                    x.put("equipment_id",eq.getInt("id"));x.put("kind",codes[selected]);
+                    x.put("performed_on",values[0]);x.put("description",values[1]);
+                    if(!values[2].isEmpty())x.put("meter_value",values[2]);
+                    if(canStock && !values[3].isEmpty()){
+                        JSONObject item=db.findItem(values[3]);
+                        if(item==null)throw new Exception("Article introuvable : "+values[3]);
+                        JSONObject warehouse=null;
+                        for(JSONObject w:db.list("warehouses",1000))
+                            if(w.optString("code").equalsIgnoreCase(values[5])){warehouse=w;break;}
+                        if(warehouse==null)throw new Exception("Code magasin inconnu");
+                        if(values[4].isEmpty() || new java.math.BigDecimal(values[4])
+                                .compareTo(java.math.BigDecimal.ZERO)<=0)
+                            throw new Exception("Quantite de piece obligatoire et positive");
+                        x.put("item_id",item.getInt("id"));x.put("warehouse_id",warehouse.getInt("id"));
+                        x.put("quantity",values[4]);
+                    }else if(canStock && (!values[4].isEmpty() || !values[5].isEmpty()))
+                        throw new Exception("Indiquez une reference article pour consommer du stock");
+                    db.enqueue("maintenance.record",x);SyncWorker.enqueue(this);
+                    message("Maintenance enregistree en attente de synchronisation");
+                }))
+            .setNegativeButton("Annuler",null).show();
+    }
+
+    private void articleEditor(JSONObject original){
+        boolean editing=original!=null;
+        String[] fields={"Reference","Designation","Marque","Unite : u / jeu / paire / boite / m / kg / l",
+                         "Prix unitaire","Stock minimum","Stock maximum (facultatif)",
+                         "Code-barres a ajouter (ancien conserve)","Notes"};
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(8),dp(18),dp(8));
+        EditText[] entries=new EditText[fields.length];
+        for(int i=0;i<fields.length;i++)entries[i]=field(layout,fields[i],false);
+        if(editing){
+            JSONArray barcodes=original.optJSONArray("barcodes");
+            String barcode=barcodes!=null && barcodes.length()>0?
+                    barcodes.optJSONObject(0).optString("value"):"";
+            String[] values={original.optString("reference"),original.optString("designation"),
+                original.optString("brand"),original.optString("unit","u"),
+                original.optString("unit_price","0"),original.optString("min_stock","0"),
+                original.isNull("max_stock")?"":original.optString("max_stock"),barcode,
+                original.optString("notes")};
+            for(int i=0;i<entries.length;i++)entries[i].setText(values[i]);
+        }else{
+            entries[3].setText("u");entries[4].setText("0");entries[5].setText("0");
+        }
+        ScrollView scroll=new ScrollView(this);scroll.addView(layout);
+        AlertDialog editor=new AlertDialog.Builder(this).setTitle(editing?"Modifier l'article":"Creer un article")
+            .setView(scroll).setPositiveButton("Enregistrer",null)
+            .setNegativeButton("Annuler",null).create();
+        editor.setOnShowListener(unused->editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(buttonView->{
+                try{
+                    String[] v=new String[entries.length];
+                    for(int i=0;i<entries.length;i++)v[i]=entries[i].getText().toString().trim();
+                    if(v[0].isEmpty()||v[1].isEmpty())throw new Exception("Reference et designation obligatoires");
+                    if(!java.util.Arrays.asList("u","jeu","paire","boite","m","kg","l").contains(v[3]))
+                        throw new Exception("Unite non reconnue");
+                    JSONObject x=new JSONObject();
+                    x.put("reference",v[0].toUpperCase(java.util.Locale.ROOT));
+                    x.put("designation",v[1]);x.put("brand",v[2]);x.put("unit",v[3]);
+                    x.put("unit_price",v[4]);x.put("min_stock",v[5]);
+                    if(!v[6].isEmpty())x.put("max_stock",v[6]);else x.put("max_stock",JSONObject.NULL);
+                    x.put("barcode",v[7]);x.put("notes",v[8]);
+                    if(editing){
+                        x.put("item_id",original.getInt("id"));
+                        x.put("expected_updated_at",original.getString("updated_at"));
+                    }
+                    db.enqueue(editing?"item.update":"item.create",x);SyncWorker.enqueue(this);
+                    message(editing?"Modification en attente":"Creation d'article en attente");
+                    editor.dismiss();showHome();
+                }catch(Exception e){message("Fiche article : "+e.getMessage());}
+            }));
+        editor.show();
+    }
+
+    private void archiveArticle(JSONObject item){
+        new AlertDialog.Builder(this).setTitle("Archiver "+item.optString("reference"))
+            .setMessage("La fiche ne sera plus proposee dans le catalogue actif. L'historique sera conserve. Le serveur refuse l'archivage tant qu'il reste du stock.")
+            .setPositiveButton("Archiver",(d,w)->{
+                try{
+                    JSONObject x=new JSONObject();x.put("item_id",item.getInt("id"));
+                    x.put("expected_updated_at",item.getString("updated_at"));
+                    db.enqueue("item.archive",x);SyncWorker.enqueue(this);
+                    message("Archivage demande : en attente du serveur");showHome();
+                }catch(Exception e){message("Erreur : "+e.getMessage());}
+            }).setNegativeButton("Annuler",null).show();
+    }
+
     private void request(JSONObject eq){
         form("Declaration de panne",new String[]{"Description de la panne","Priorite (1=urgente, 2=haute, 3=normale, 4=basse)"},
                 null,values->{
@@ -430,7 +632,7 @@ public class MainActivity extends AppCompatActivity {
             if(!folder.exists()&&!folder.mkdirs())throw new Exception("Dossier photo inaccessible");
             cameraFile=File.createTempFile("controle-",".jpg",folder);
             Uri uri=FileProvider.getUriForFile(this,
-                    "fr.courtois.terrain.fileprovider",cameraFile);
+                    getPackageName()+".fileprovider",cameraFile);
             picture.launch(uri);
         }catch(Exception e){message("Appareil photo : "+e.getMessage());}
     }

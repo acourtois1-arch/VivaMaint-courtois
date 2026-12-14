@@ -1,9 +1,11 @@
-# Courtois Terrain - Android 0.2.0-beta.1 (developpement)
+# Courtois Terrain - Android 0.3.0-beta.1 (developpement)
 
 Application Android privee de terrain pour VivaMaint Courtois. Le code Android est dans `android/`. Le backend reste Django dans le meme fork.
 
 ## Etat actuel
 
+- Accueil remanie en tableau de bord a deux colonnes de tuiles d'action.
+- Menu **Parametres** centralisant connexion, serveur HTTPS, synchronisation, file d'attente et deconnexion.
 - Adresse du serveur configurable dans **Parametres du serveur HTTPS** (avec port optionnel). Certificat public valide obligatoire, aucun contournement TLS.
 - Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
 - Telechargement en cache SQLite des fiches equipements, compteurs, articles, codes-barres et stocks du magasin.
@@ -12,6 +14,11 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 - Grilles VGP par familles de materiel, avec etats S/NS/SO/NV/NA et observations.
 - CT : prise de 1 ou 2 photographies au format pleine resolution, conversion en PDF sur le telephone et envoi differe.
 - Historique des mouvements de stock telecharge pour consultation hors connexion.
+- Enregistrement des maintenances sur une machine : vidange, filtre, piece, inspection, reparation.
+- Sorties de pieces facultatives liees aux maintenances (verification atomique du stock sur le serveur).
+- Historique des entretiens synchronise en cache ; nouvelles operations locales affichees en attente.
+- Fiches articles : creation, modification, archivage logique et ajout de code-barres, avec conflits de version controles.
+- Actions d'administration affichees selon les droits de l'utilisateur, et controlees sur le serveur.
 - File d'attente SQLite persistante: chaque commande conserve son `operation_id` UUID jusqu'a confirmation serveur.
 - Synchronisation via WorkManager, HTTPS, avec controle des permissions par VivaMaint, et rejets non destructifs des commandes en erreur.
 
@@ -19,12 +26,14 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 
 - Cette version synchronise les PDF de rapports CT depuis le telephone, mais ne telecharge pas encore les documents et PDF dans le cache hors connexion.
 - Les PDF VGP sont generes sur le serveur et ne sont pas des certificats reglementaires automatiques.
-- Les modifications completes du materiel, les ordres de travail et inventaires restent a developper.
+- Les modifications completes du materiel, la gestion detaillee des ordres de travail et les inventaires mobiles restent a developper.
 - Le serveur utilise un jeton DRF commun par utilisateur; sa revocation affecte tous ses appareils.
 - L'interface ne chiffre pas la base SQLite locale; ne pas mettre d'informations sensibles sur un telephone non gere avant le durcissement.
 - Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations et du parcours photo Android.
 - Les trames VGP sont des aides de saisie par categorie inspirees de rapports fournis; la competence du verificateur, les essais et l'exhaustivite reglementaire sont a valider.
 - Le paquet produit par GitHub Actions est un **debug APK de test** et non un APK final de production signe par une cle privee durable.
+- La beta Android utilise l'identifiant `fr.courtois.terrain.beta` : installation a cote de v0.2, cache et authentification independants. Elle ne modifie pas les donnees locales de la v0.2.
+- Le serveur doit disposer de la branche v0.3 et de sa migration avant connexion de la beta.
 
 ## Compilation sous Windows (double-clic)
 
@@ -47,7 +56,7 @@ En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du 
 
 ## Compilation
 
-GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.2.0-beta.1-debug`.
+GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.3.0-beta.1-debug`.
 
 En local (SDK Android 35, JDK 17, Gradle 8.9) :
 
@@ -79,6 +88,8 @@ La lecture renvoie toujours des donnees appartenant a l'entreprise courante. Les
 - `meter.record`: `meters.record`
 - `control.record`: `assets.manage`
 - `stock.issue`, `stock.receive`: `stock.move`
+- `maintenance.record`: `workorders.execute` ou `workorders.manage` ou `assets.manage`; `stock.move` additionnel pour utiliser une piece.
+- `item.create`, `item.update`, `item.archive`: `inventory.manage`
 
 Les commandes sont atomiques. Si la meme commande est renvoyee avec le meme UUID et la meme empreinte, le serveur retourne la reponse deja enregistree. Les refus 400/403/404/409 restent dans la file pour diagnostic. Le telephone affiche l'etat sans effacer les operations en attente.
 

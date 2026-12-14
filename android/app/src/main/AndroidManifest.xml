@@ -7,14 +7,14 @@
 
     <application
         android:allowBackup="false"
-        android:label="Courtois Terrain"
+        android:label="Courtois Terrain Bêta"
         android:icon="@drawable/courtois_icon"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="fr.courtois.terrain.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS"

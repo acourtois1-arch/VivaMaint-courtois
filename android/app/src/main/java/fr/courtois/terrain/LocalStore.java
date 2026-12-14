@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** Cache local et file de commandes durables, conserves apres redemarrage. */
 public final class LocalStore extends SQLiteOpenHelper {
-    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 4); }
+    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 5); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE equipment (id INTEGER PRIMARY KEY, code TEXT, name TEXT, qr TEXT, body TEXT)");
@@ -24,6 +24,7 @@ public final class LocalStore extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE pending (uuid TEXT PRIMARY KEY, kind TEXT, payload TEXT, last_error TEXT DEFAULT '', attachment_path TEXT DEFAULT '')");
         db.execSQL("CREATE TABLE movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
         db.execSQL("CREATE TABLE metadata (name TEXT PRIMARY KEY, body TEXT)");
+        db.execSQL("CREATE TABLE maintenance (id INTEGER PRIMARY KEY, equipment_id INTEGER NOT NULL, body TEXT NOT NULL)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if(oldVersion < 2) {
@@ -34,6 +35,9 @@ public final class LocalStore extends SQLiteOpenHelper {
         }
         if(oldVersion < 4) {
             db.execSQL("CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, body TEXT)");
+        }
+        if(oldVersion < 5) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS maintenance (id INTEGER PRIMARY KEY, equipment_id INTEGER NOT NULL, body TEXT NOT NULL)");
         }
     }
 
@@ -121,6 +125,29 @@ public final class LocalStore extends SQLiteOpenHelper {
         return result;
     }
 
+    public synchronized void putMaintenance(List<JSONObject> rows)throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            db.delete("maintenance",null,null);
+            for(JSONObject x:rows){
+                ContentValues cv=new ContentValues();
+                cv.put("id",x.getInt("id"));cv.put("equipment_id",x.getInt("equipment"));
+                cv.put("body",x.toString());put(db,"maintenance",cv);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+
+    public synchronized List<JSONObject> maintenanceHistory(int equipmentId){
+        List<JSONObject> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery(
+            "SELECT body FROM maintenance WHERE equipment_id=? ORDER BY id DESC LIMIT 25",
+            new String[]{String.valueOf(equipmentId)})){
+            while(c.moveToNext())result.add(new JSONObject(c.getString(0)));
+        }catch(Exception ignored){}
+        return result;
+    }
+
     public synchronized void putTemplates(JSONObject templates) {
         ContentValues cv=new ContentValues();
         cv.put("name","vgp_templates");cv.put("body",templates.toString());
@@ -180,6 +207,17 @@ public final class LocalStore extends SQLiteOpenHelper {
         }catch(Exception ignored){}
         return rows;
     }
+    public synchronized List<JSONObject> pendingMaintenance(int equipmentId){
+        List<JSONObject> result=new ArrayList<>();
+        for(JSONObject op:pending()){
+            if("maintenance.record".equals(op.optString("kind"))){
+                JSONObject payload=op.optJSONObject("payload");
+                if(payload!=null && payload.optInt("equipment_id")==equipmentId)result.add(payload);
+            }
+        }
+        return result;
+    }
+
     public synchronized void done(String uuid){getWritableDatabase().delete("pending","uuid=?",new String[]{uuid});}
     public synchronized void failed(String uuid,String reason){
         ContentValues cv=new ContentValues();cv.put("last_error",reason);
@@ -187,6 +225,6 @@ public final class LocalStore extends SQLiteOpenHelper {
     }
     public synchronized void clearCache(){
         SQLiteDatabase db=getWritableDatabase();
-        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls","movements","metadata"})db.delete(table,null,null);
+        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls","movements","metadata","maintenance"})db.delete(table,null,null);
     }
 }

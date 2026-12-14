@@ -27,10 +27,10 @@ def env_list(name, default=""):
 
 
 # Version affichée dans l'application (« À propos », menu) ; suivre docs/CHANGELOG.md.
-EASYMAINT_VERSION = "Courtois 0.2.0-beta.1"
+EASYMAINT_VERSION = "Courtois 0.3.0-beta.1"
 # Adresse publique du code source (dépôt Git). La licence AGPL-3.0 impose de proposer le code source
 # aux utilisateurs d'une version modifiée accessible par le réseau : la page « À propos » l'affiche.
-EASYMAINT_SOURCE_URL = env("EASYMAINT_SOURCE_URL", "https://github.com/JugurthaSoft/VivaMaint")
+EASYMAINT_SOURCE_URL = env("EASYMAINT_SOURCE_URL", "https://github.com/acourtois1-arch/VivaMaint-courtois")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)

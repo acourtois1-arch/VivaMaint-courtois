@@ -42,6 +42,7 @@ from .forms import (
 from .models import (
     Equipment,
     EquipmentControl,
+    EquipmentMaintenance,
     EquipmentFamily,
     Location,
     Manufacturer,
@@ -159,6 +160,7 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
             "children": equipment.children.select_related("location").order_by("code"),
             "meters": equipment.meters.all(),
             "controls": equipment.controls.select_related("created_by").order_by("-performed_on", "-pk"),
+            "maintenance_entries": equipment.maintenance_entries.select_related("item", "created_by").order_by("-performed_on", "-pk")[:15],
             "attachment_count": Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).count(),
             "statuses": Equipment.Status.choices,
         })
