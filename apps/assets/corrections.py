@@ -34,9 +34,7 @@ def cancel_maintenance(maintenance_id, *, user, reason, request=None):
     require_correction_admin(user)
     reason = _reason(reason)
     try:
-        entry = EquipmentMaintenance.objects.select_for_update().select_related(
-            "equipment", "stock_movement", "item",
-        ).get(pk=maintenance_id)
+        entry = EquipmentMaintenance.objects.select_for_update().get(pk=maintenance_id)
     except EquipmentMaintenance.DoesNotExist as exc:
         raise PermissionDenied from exc
     if entry.tenant_id != user.tenant_id:
