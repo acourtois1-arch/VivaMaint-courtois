@@ -1,5 +1,13 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.3.1-beta.1
+
+- Catalogue machines et articles accessible en liste, sans passer par une fenetre de recherche.
+- Barre de recherche persistante en haut, filtrage instantane par code, designation, immatriculation, code-barres et autres champs en cache.
+- Resultats par pages de 40 pour eviter de saturer le telephone ; fonctionnement hors connexion.
+- Navigation retour vers la liste depuis une fiche machine ou article.
+- Aucun changement cote API/Django ni migration de base de donnees.
+
 ## 0.3.0-beta.1 (en developpement)
 
 - Nouvelle interface Android : accueil en tableau de bord a tuiles 2 colonnes, boutons et champs ameliores.
