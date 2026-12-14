@@ -10079,3 +10079,9 @@ msgstr "Part quantity is required."
 
 msgid "annule le"
 msgstr "cancelled on"
+
+msgid "Corrections de saisie"
+msgstr "Entry corrections"
+
+msgid "Maintenances réalisées"
+msgstr "Completed maintenance"
