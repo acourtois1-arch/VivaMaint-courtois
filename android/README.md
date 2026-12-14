@@ -1,4 +1,4 @@
-# Courtois Terrain - Android (beta)
+# Courtois Terrain - Android 0.2.0-beta.1 (developpement)
 
 Application Android privee de terrain pour VivaMaint Courtois. Le code Android est dans `android/`. Le backend reste Django dans le meme fork.
 
@@ -8,17 +8,22 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 - Authentification par compte VivaMaint via `/api/v1/mobile/login/` et jeton chiffre dans Android Keystore.
 - Telechargement en cache SQLite des fiches equipements, compteurs, articles, codes-barres et stocks du magasin.
 - Lecture des QR codes materiel et codes-barres articles a l'aide de ZXing, sans connexion si le catalogue a deja ete synchronise.
-- Saisies hors ligne: demande de panne, releves heures/km, controle CT/VGP, mouvements d'entree et sortie magasin.
+- Saisies hors ligne : pannes, relevés, sorties liees a un vehicule/engin, mouvements d'entree de stock.
+- Grilles VGP par familles de materiel, avec etats S/NS/SO/NV/NA et observations.
+- CT : prise de 1 ou 2 photographies au format pleine resolution, conversion en PDF sur le telephone et envoi differe.
+- Historique des mouvements de stock telecharge pour consultation hors connexion.
 - File d'attente SQLite persistante: chaque commande conserve son `operation_id` UUID jusqu'a confirmation serveur.
 - Synchronisation via WorkManager, HTTPS, avec controle des permissions par VivaMaint, et rejets non destructifs des commandes en erreur.
 
 ## Limites de cette beta
 
-- Cette version n'envoie pas de pieces jointes, photos ou PDF et ne telecharge pas encore les documents en cache.
-- Les modifications completes du materiel, les ordres de travail, inventaires et la gestion fine des controles restent a developper.
+- Cette version synchronise les PDF de rapports CT depuis le telephone, mais ne telecharge pas encore les documents et PDF dans le cache hors connexion.
+- Les PDF VGP sont generes sur le serveur et ne sont pas des certificats reglementaires automatiques.
+- Les modifications completes du materiel, les ordres de travail et inventaires restent a developper.
 - Le serveur utilise un jeton DRF commun par utilisateur; sa revocation affecte tous ses appareils.
 - L'interface ne chiffre pas la base SQLite locale; ne pas mettre d'informations sensibles sur un telephone non gere avant le durcissement.
-- Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations.
+- Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations et du parcours photo Android.
+- Les trames VGP sont des aides de saisie par categorie inspirees de rapports fournis; la competence du verificateur, les essais et l'exhaustivite reglementaire sont a valider.
 - Le paquet produit par GitHub Actions est un **debug APK de test** et non un APK final de production signe par une cle privee durable.
 
 ## Compilation sous Windows (double-clic)
@@ -42,7 +47,7 @@ En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du 
 
 ## Compilation
 
-GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.1.0-beta-debug`.
+GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.2.0-beta.1-debug`.
 
 En local (SDK Android 35, JDK 17, Gradle 8.9) :
 

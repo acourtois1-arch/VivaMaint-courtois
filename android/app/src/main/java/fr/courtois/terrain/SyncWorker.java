@@ -11,6 +11,7 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import androidx.work.WorkManager;
 import org.json.JSONObject;
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -24,10 +25,19 @@ public final class SyncWorker extends Worker {
         try{
             for(JSONObject op:db.pending()){
                 String id=op.getString("operation_id");
+                String pdfPath=op.optString("attachment_path","");
                 op.remove("last_error");
+                op.remove("attachment_path");
                 try{
-                    ApiClient.command(context,op);
+                    JSONObject result=ApiClient.command(context,op);
+                    if(!pdfPath.isEmpty()){
+                        if(!"control.record".equals(op.getString("kind")))
+                            throw new IllegalStateException("Piece jointe non autorisee pour cette operation.");
+                        int controlId=result.getJSONObject("result").getInt("id");
+                        ApiClient.uploadReport(context,controlId,new File(pdfPath));
+                    }
                     db.done(id);
+                    if(!pdfPath.isEmpty())new File(pdfPath).delete();
                 }catch(ApiClient.ApiFailure failure){
                     db.failed(id,failure.getMessage());
                     if(failure.status==400 || failure.status==403 || failure.status==404 || failure.status==409){
@@ -41,10 +51,14 @@ public final class SyncWorker extends Worker {
             List<JSONObject> items=ApiClient.all(context,"/api/v1/mobile/articles/");
             List<JSONObject> warehouses=ApiClient.all(context,"/api/v1/mobile/magasins/");
             List<JSONObject> controls=ApiClient.all(context,"/api/v1/controles/");
+            List<JSONObject> movements=ApiClient.all(context,"/api/v1/mobile/mouvements/");
+            JSONObject templates=ApiClient.getObject(context,"/api/v1/mobile/vgp-templates/");
             db.putEquipment(equipment);
             db.putItems(items);
             db.putWarehouses(warehouses);
             db.putControls(controls);
+            db.putMovements(movements);
+            db.putTemplates(templates);
             context.getSharedPreferences("terrain",Context.MODE_PRIVATE).edit()
                     .putLong("last_sync",System.currentTimeMillis()).apply();
             return Result.success();

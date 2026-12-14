@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280" viewBox="0 0 1000 280" role="img" aria-labelledby="title">
+<title id="title">Courtois Terrain - GMAO</title>
+<rect width="1000" height="280" fill="#ffffff"/>
+<g transform="translate(30 20)">
+  <path d="M183 41 L158 70 C121 44 75 51 49 82 C18 119 23 173 58 200 C86 223 134 222 165 195 L193 226 C148 265 79 265 34 225 C-10 184 -11 107 31 62 C74 16 145 9 183 41Z" fill="#0666BA"/>
+  <rect x="17" y="45" width="36" height="19" rx="3" fill="#0666BA"/>
+  <rect x="69" y="8" width="28" height="26" rx="3" fill="#0666BA"/>
+  <rect x="136" y="15" width="28" height="27" rx="3" fill="#0666BA"/>
+  <rect x="9" y="161" width="27" height="22" rx="3" fill="#0666BA"/>
+  <rect x="47" y="213" width="34" height="21" rx="3" fill="#0666BA"/>
+  <g transform="translate(72 105)">
+    <path d="M0 10V0H10 M70 0H80V10 M0 54V64H10 M70 64H80V54" fill="none" stroke="#F59B17" stroke-width="5"/>
+    <g fill="#082D57"><path d="M13 13h4v37h-4z M23 10h7v40h-7z M36 13h4v37h-4z M47 10h7v40h-7z M61 13h4v37h-4z"/></g>
+  </g>
+  <path d="M58 226 Q117 202 189 231" fill="none" stroke="#F59B17" stroke-width="12" stroke-linecap="round"/>
+</g>
+<rect x="275" y="56" width="4" height="175" fill="#0B6BB8"/>
+<text x="313" y="117" fill="#092D57" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="67" letter-spacing="2">COURTOIS</text>
+<text x="313" y="194" fill="#0666BA" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="77" letter-spacing="4">TERRAIN</text>
+<text x="650" y="241" fill="#4B5563" font-family="Arial, Helvetica, sans-serif" font-size="33" letter-spacing="14">GMAO</text>
+</svg>

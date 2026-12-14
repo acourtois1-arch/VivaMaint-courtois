@@ -8,16 +8,20 @@ import json
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.base import ContentFile
+from django.http import FileResponse
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.forms import LoginForm
 from rest_framework.authtoken.models import Token
 from apps.assets.models import Equipment, EquipmentControl, Meter
+from apps.assets.vgp_checklists import TEMPLATES, validate_checklist
 from apps.assets.services import record_reading
 from apps.core.api import TenantAPIMixin
 from apps.core.models import AuditLog
@@ -60,6 +64,15 @@ class ControlPayload(serializers.Serializer):
     inspector = serializers.CharField(max_length=160, required=False, allow_blank=True, default="")
     report_reference = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     notes = serializers.CharField(required=False, allow_blank=True, default="")
+    template_code = serializers.ChoiceField(choices=list(TEMPLATES), required=False, allow_blank=True, default="")
+    checklist = serializers.DictField(required=False, default=dict)
+
+    def validate(self, attrs):
+        try:
+            validate_checklist(attrs.get("template_code", ""), attrs.get("checklist", {}))
+        except ValueError as exc:
+            raise serializers.ValidationError({"checklist": str(exc)}) from exc
+        return attrs
 
 
 class MeterPayload(serializers.Serializer):
@@ -115,6 +128,8 @@ def _execute(kind, payload, user):
             inspector=payload["inspector"],
             report_reference=payload["report_reference"],
             notes=payload["notes"],
+            template_code=payload.get("template_code", ""),
+            checklist=payload.get("checklist", {}),
             created_by=user,
         )
         control.full_clean()
@@ -183,6 +198,71 @@ class MobileLogoutView(TenantAPIMixin, APIView):
         Token.objects.filter(user=request.user).delete()
         log_action(AuditLog.Action.LOGOUT, request=request._request, user=request.user)
         return Response({"detail": "Session mobile revoquee."})
+
+
+class MobileVGPTemplatesView(TenantAPIMixin, APIView):
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "options"]
+
+    def get(self, request):
+        if not request.user.has_capability("assets.view"):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+        return Response(TEMPLATES)
+
+
+class MobileControlPDFView(TenantAPIMixin, APIView):
+    """PDF de controle lie a une fiche, tenant scoped et sans media public."""
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+    http_method_names = ["get", "post", "options"]
+
+    def get(self, request, pk):
+        if not request.user.has_capability("assets.view"):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+        control = get_object_or_404(EquipmentControl, pk=pk)
+        if control.report_pdf:
+            return FileResponse(control.report_pdf.open("rb"), as_attachment=True,
+                                filename=f"controle-{pk}.pdf", content_type="application/pdf")
+        if control.kind == EquipmentControl.Kind.VGP:
+            from apps.assets.reports_courtois import generate_internal_vgp_report
+            return FileResponse(generate_internal_vgp_report(control), as_attachment=True,
+                                filename=f"vgp-interne-{pk}.pdf", content_type="application/pdf")
+        return Response({"detail": "Aucun PDF."}, status=status.HTTP_404_NOT_FOUND)
+
+    def post(self, request, pk):
+        if not request.user.has_capability("assets.manage"):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
+        control = get_object_or_404(EquipmentControl, pk=pk)
+        incoming = request.FILES.get("file")
+        if incoming is None:
+            raise serializers.ValidationError({"file": "Fichier PDF requis."})
+        if incoming.size > 15 * 1024 * 1024:
+            raise serializers.ValidationError({"file": "Le fichier ne doit pas depasser 15 Mo."})
+        if incoming.read(5) != b"%PDF-":
+            raise serializers.ValidationError({"file": "Seuls les documents PDF sont acceptes."})
+        incoming.seek(0)
+        digest = hashlib.sha256()
+        for chunk in incoming.chunks():
+            digest.update(chunk)
+        incoming.seek(0)
+        checksum = digest.hexdigest()
+        if control.report_pdf:
+            if control.pdf_checksum == checksum:
+                return Response({"id": control.pk, "replayed": True, "pdf_sha256": checksum})
+            return Response({"detail": "Un autre rapport PDF est deja associe a ce controle."},
+                            status=status.HTTP_409_CONFLICT)
+        control.report_pdf.save(f"controle-{pk}.pdf", incoming, save=False)
+        control.pdf_checksum = checksum
+        try:
+            control.full_clean()
+            control.save(update_fields=["report_pdf", "pdf_checksum", "updated_at"])
+        except DjangoValidationError as exc:
+            control.report_pdf.delete(save=False)
+            raise serializers.ValidationError(getattr(exc, "message_dict", None) or exc.messages) from exc
+        log_action(AuditLog.Action.UPDATE, request=request._request, obj=control,
+                   changes={"PDF": ["", checksum]})
+        return Response({"id": control.pk, "replayed": False, "pdf_sha256": checksum},
+                        status=status.HTTP_201_CREATED)
 
 
 class MobileOperationView(TenantAPIMixin, APIView):

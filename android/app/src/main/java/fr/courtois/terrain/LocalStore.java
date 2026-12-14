@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** Cache local et file de commandes durables, conserves apres redemarrage. */
 public final class LocalStore extends SQLiteOpenHelper {
-    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 1); }
+    public LocalStore(Context context) { super(context, "courtois-terrain.db", null, 4); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE equipment (id INTEGER PRIMARY KEY, code TEXT, name TEXT, qr TEXT, body TEXT)");
@@ -21,10 +21,20 @@ public final class LocalStore extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE barcodes (value TEXT PRIMARY KEY, item_id INTEGER)");
         db.execSQL("CREATE TABLE warehouses (id INTEGER PRIMARY KEY, code TEXT, body TEXT)");
         db.execSQL("CREATE TABLE controls (id INTEGER PRIMARY KEY, equipment_id INTEGER, body TEXT)");
-        db.execSQL("CREATE TABLE pending (uuid TEXT PRIMARY KEY, kind TEXT, payload TEXT, last_error TEXT DEFAULT '')");
+        db.execSQL("CREATE TABLE pending (uuid TEXT PRIMARY KEY, kind TEXT, payload TEXT, last_error TEXT DEFAULT '', attachment_path TEXT DEFAULT '')");
+        db.execSQL("CREATE TABLE movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
+        db.execSQL("CREATE TABLE metadata (name TEXT PRIMARY KEY, body TEXT)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Mise a niveau de schema non prise en charge.");
+        if(oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
+        }
+        if(oldVersion < 3) {
+            db.execSQL("ALTER TABLE pending ADD COLUMN attachment_path TEXT DEFAULT ''");
+        }
+        if(oldVersion < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, body TEXT)");
+        }
     }
 
     private static void put(SQLiteDatabase db, String table, ContentValues cv) {
@@ -85,6 +95,41 @@ public final class LocalStore extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
 
+    public synchronized void putMovements(List<JSONObject> rows) throws Exception {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try {
+            db.delete("movements",null,null);
+            for(JSONObject x:rows){
+                ContentValues cv=new ContentValues();
+                cv.put("id",x.getInt("id"));
+                cv.put("item_id",x.optInt("item"));
+                if(!x.isNull("equipment"))cv.put("equipment_id",x.optInt("equipment"));
+                cv.put("body",x.toString());
+                put(db,"movements",cv);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+
+    public synchronized List<JSONObject> movementHistory(int itemId) {
+        List<JSONObject> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery(
+            "SELECT body FROM movements WHERE item_id=? ORDER BY id DESC LIMIT 25",
+            new String[]{String.valueOf(itemId)})){
+            while(c.moveToNext())result.add(new JSONObject(c.getString(0)));
+        }catch(Exception ignored){}
+        return result;
+    }
+
+    public synchronized void putTemplates(JSONObject templates) {
+        ContentValues cv=new ContentValues();
+        cv.put("name","vgp_templates");cv.put("body",templates.toString());
+        put(getWritableDatabase(),"metadata",cv);
+    }
+    public synchronized JSONObject getTemplates() {
+        return find("SELECT body FROM metadata WHERE name=?","vgp_templates");
+    }
+
     public synchronized JSONObject findEquipment(String query) {
         return find("SELECT body FROM equipment WHERE qr=? OR UPPER(code)=UPPER(?) LIMIT 1",query,query);
     }
@@ -115,18 +160,22 @@ public final class LocalStore extends SQLiteOpenHelper {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM "+table,null)){return c.moveToFirst()?c.getInt(0):0;}
     }
     public synchronized String enqueue(String kind, JSONObject payload){
+        return enqueue(kind,payload,"");
+    }
+    public synchronized String enqueue(String kind, JSONObject payload,String attachmentPath){
         String id=UUID.randomUUID().toString();
         ContentValues cv=new ContentValues();cv.put("uuid",id);cv.put("kind",kind);
-        cv.put("payload",payload.toString());getWritableDatabase().insertOrThrow("pending",null,cv);
+        cv.put("payload",payload.toString());cv.put("attachment_path",attachmentPath);
+        getWritableDatabase().insertOrThrow("pending",null,cv);
         return id;
     }
     public synchronized List<JSONObject> pending(){
         List<JSONObject> rows=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT uuid,kind,payload,last_error FROM pending ORDER BY rowid",null)){
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT uuid,kind,payload,last_error,attachment_path FROM pending ORDER BY rowid",null)){
             while(c.moveToNext()){
                 JSONObject x=new JSONObject();x.put("operation_id",c.getString(0));
                 x.put("kind",c.getString(1));x.put("payload",new JSONObject(c.getString(2)));
-                x.put("last_error",c.getString(3));rows.add(x);
+                x.put("last_error",c.getString(3));x.put("attachment_path",c.getString(4));rows.add(x);
             }
         }catch(Exception ignored){}
         return rows;
@@ -138,6 +187,6 @@ public final class LocalStore extends SQLiteOpenHelper {
     }
     public synchronized void clearCache(){
         SQLiteDatabase db=getWritableDatabase();
-        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls"})db.delete(table,null,null);
+        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls","movements","metadata"})db.delete(table,null,null);
     }
 }
