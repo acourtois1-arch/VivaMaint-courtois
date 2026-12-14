@@ -1,5 +1,18 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.4.0-beta.1 - VGP avancee, calendrier et saisie mobile
+
+- Android : calendrier natif pour dates de maintenance, VGP, CT ; listes de selection pour resultat et periodicite.
+- Android : recherche d'article depuis le catalogue hors ligne au lieu d'imposer la saisie manuelle de la reference ; choix du magasin par liste.
+- CT / VGP web + Android : periodicite explicite de 3, 6, 12 ou 24 mois (ou date manuelle), echeance calculee par le serveur avec gestion des fins de mois. Le choix reste sous la responsabilite de l'utilisateur selon le regime applicable.
+- Nouvelle grille VGP detaillee `grue_tour`, construite a partir des exemples de rapports utilisateurs : installation, chemin de roulement, structure, acces, mecanismes, securites et essais.
+- Saisie de chaque point via deux menus Etat/Presence et Essai pour la grille grue, plus observation individuelle.
+- Grilles disponibles sur Android apres synchronisation, saisie possible sans connexion, puis transmission au serveur avec les autres operations.
+- PDF interne existant preserve ; il affiche les deux colonnes et les groupes pour la nouvelle grille grue.
+- Migration Django `assets 0008_control_interval`, nouveaux tests de calendrier et de grille.
+- La saisie de mise en service n'est pas encore un processus de validation reglementaire autonome : un rapport de mise en service requiert les examens et preuves correspondant au cas precis.
+- Ne pas utiliser les periodes comme conseil reglementaire automatique, notamment pour les CT des vehicules.
+
 ## 0.3.2-beta.1 — interventions et corrections administrateur
 
 - Menu **Maintenances réalisées** dans Interventions : vidanges, réparations, changements de pièces et historique terrain, en parallèle des OT.
