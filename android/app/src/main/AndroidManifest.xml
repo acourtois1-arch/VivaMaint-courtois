@@ -8,6 +8,7 @@
     <application
         android:allowBackup="false"
         android:label="Courtois Terrain"
+        android:icon="@drawable/courtois_icon"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
