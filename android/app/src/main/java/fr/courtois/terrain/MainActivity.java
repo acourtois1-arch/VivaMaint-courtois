@@ -721,23 +721,41 @@ public class MainActivity extends AppCompatActivity {
     }
     private void control(JSONObject eq){
         String[] kinds={"CT - Controle technique","VGP - Verification generale periodique","Autre controle"};
-        new AlertDialog.Builder(this).setTitle("Type de controle").setItems(kinds,(d,which)->{
+        new AlertDialog.Builder(this).setTitle("Type de controle").setItems(kinds,(dialog,which)->{
             String kind=which==0?"ct":which==1?"vgp":"other";
             form("Controle "+kinds[which],
-                 new String[]{"Date (AAAA-MM-JJ)","Prochaine echeance (AAAA-MM-JJ, facultatif)",
-                              "Resultat : pass, observations ou fail","Organisme / verificateur",
-                              "Reference du rapport","Observations"},null,v->{
-                String result=v[2].isEmpty()?"observations":v[2];
-                if(!result.equals("pass")&&!result.equals("observations")&&!result.equals("fail"))
-                    throw new Exception("Resultat invalide");
-                if(!v[0].matches("\\d{4}-\\d{2}-\\d{2}"))
-                    throw new Exception("Date attendue au format AAAA-MM-JJ");
-                JSONObject x=new JSONObject();x.put("equipment_id",eq.getInt("id"));x.put("kind",kind);
-                x.put("performed_on",v[0]);if(!v[1].isEmpty())x.put("next_due_on",v[1]);
-                x.put("result",result);x.put("inspector",v[3]);x.put("report_reference",v[4]);x.put("notes",v[5]);
+                 new String[]{"Date (AAAA-MM-JJ)","Periodicite en mois (3 / 6 / 12 / 24)",
+                              "Prochaine echeance manuelle (facultatif)","Resultat du controle",
+                              "Organisme / verificateur","Reference du rapport","Observations"},
+                 null,values->{
+                String[] allowed={"Conforme","Avec observations","Non conforme"};
+                String[] codes={"pass","observations","fail"};
+                String result="";
+                for(int i=0;i<allowed.length;i++)if(allowed[i].equals(values[3]))result=codes[i];
+                if(result.isEmpty())throw new Exception("Choisissez le resultat dans le menu deroulant");
+                if(!values[0].matches("\\d{4}-\\d{2}-\\d{2}"))
+                    throw new Exception("Date requise au format AAAA-MM-JJ");
+                JSONObject x=new JSONObject();
+                x.put("equipment_id",eq.getInt("id"));x.put("kind",kind);
+                x.put("performed_on",values[0]);x.put("result",result);
+                x.put("inspector",values[4]);x.put("report_reference",values[5]);
+                x.put("notes",values[6]);
+                if(values[1].matches("(3|6|12|24) mois")){
+                    int months=Integer.parseInt(values[1].split(" ")[0]);
+                    x.put("interval_months",months);
+                    x.put("next_due_on",addMonths(values[0],months));
+                    message("Prochaine echeance calculee : "+x.getString("next_due_on"));
+                }else if(!values[2].isEmpty()){
+                    if(!values[2].matches("\\d{4}-\\d{2}-\\d{2}"))
+                        throw new Exception("Echeance manuelle invalide");
+                    x.put("next_due_on",values[2]);
+                }else if(values[1].isEmpty()){
+                    throw new Exception("Choisissez la periodicite (3, 6, 12, 24 mois ou Manuelle)");
+                }
                 if(kind.equals("vgp"))chooseVgpTemplate(x);
                 else if(kind.equals("ct"))askControlPhoto(x);
-                else {db.enqueue("control.record",x);SyncWorker.enqueue(this);message("Controle en attente");}
+                else {db.enqueue("control.record",x);SyncWorker.enqueue(this);
+                      message("Controle en attente de synchronisation");}
             });
         }).show();
     }
