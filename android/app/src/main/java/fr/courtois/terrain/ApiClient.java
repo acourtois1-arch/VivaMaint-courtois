@@ -9,6 +9,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URI;
+import java.io.File;
+import java.io.FileInputStream;
 import java.util.Locale;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -98,6 +100,41 @@ public final class ApiClient {
         JSONObject body=new JSONObject();body.put("username",username);body.put("password",password);
         return (JSONObject)request(context,"/api/v1/mobile/login/","POST",body,false);
     }
+    public static JSONObject uploadReport(Context context,int controlId,File pdf)throws Exception{
+        if(!pdf.exists() || pdf.length()<5 || pdf.length()>15*1024*1024)
+            throw new IllegalArgumentException("Le PDF est absent ou trop volumineux.");
+        String token=SecureToken.read(context);
+        if(token.isEmpty())throw new IllegalStateException("Veuillez vous connecter");
+        URL url=new URL(getBase(context)+"/api/v1/mobile/controles/"+controlId+"/rapport/");
+        HttpURLConnection conn=(HttpURLConnection)url.openConnection();
+        conn.setInstanceFollowRedirects(false);
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(30000);
+        conn.setDoOutput(true);
+        conn.setRequestMethod("POST");
+        String boundary="Courtois"+java.util.UUID.randomUUID().toString().replace("-","");
+        conn.setRequestProperty("Authorization","Token "+token);
+        conn.setRequestProperty("Content-Type","multipart/form-data; boundary="+boundary);
+        conn.setRequestProperty("Accept","application/json");
+        try{
+            try(OutputStream stream=conn.getOutputStream();FileInputStream input=new FileInputStream(pdf)){
+                String start="--"+boundary+"\r\n"+
+                        "Content-Disposition: form-data; name=\"file\"; filename=\"controle.pdf\"\r\n"+
+                        "Content-Type: application/pdf\r\n\r\n";
+                stream.write(start.getBytes(StandardCharsets.UTF_8));
+                byte[] bytes=new byte[8192];
+                int n;
+                while((n=input.read(bytes))!=-1)stream.write(bytes,0,n);
+                stream.write(("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8));
+            }
+            int code=conn.getResponseCode();
+            InputStream response=code>=400?conn.getErrorStream():conn.getInputStream();
+            String raw=response==null?"":read(response);
+            if(code<200||code>=300)throw new ApiFailure(code,raw);
+            return new JSONObject(raw.isEmpty()?"{}":raw);
+        }finally{conn.disconnect();}
+    }
+
     public static JSONObject command(Context context,JSONObject operation)throws Exception{
         return (JSONObject)request(context,"/api/v1/mobile/operations/","POST",operation,true);
     }
