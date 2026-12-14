@@ -7,6 +7,7 @@ on:
       - feature/courtois-v0.2
       - feature/courtois-v0.3
       - feature/courtois-v0.3-catalogues
+      - feature/courtois-vgp-ux-echeances
   pull_request:
 
 jobs:
