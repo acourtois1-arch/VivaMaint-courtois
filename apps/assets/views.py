@@ -200,6 +200,24 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
         return context
 
 
+@login_required
+def equipment_control_pdf(request, pk):
+    _tenant_required(request)
+    require_capability(request.user, "assets.view")
+    control = get_object_or_404(EquipmentControl, pk=pk)
+    if control.report_pdf:
+        response = FileResponse(control.report_pdf.open("rb"), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="controle-{control.pk}.pdf"'
+        return response
+    if control.kind == EquipmentControl.Kind.VGP:
+        from .reports_courtois import generate_internal_vgp_report
+        report = generate_internal_vgp_report(control)
+        response = FileResponse(report, content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="vgp-interne-{control.pk}.pdf"'
+        return response
+    raise Http404
+
+
 class EquipmentControlCreateView(CapabilityRequiredMixin, CreateView):
     required_capability = "assets.manage"
     form_class = EquipmentControlForm
