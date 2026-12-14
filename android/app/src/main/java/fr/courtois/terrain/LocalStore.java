@@ -153,6 +153,15 @@ public final class LocalStore extends SQLiteOpenHelper {
         cv.put("name","vgp_templates");cv.put("body",templates.toString());
         put(getWritableDatabase(),"metadata",cv);
     }
+    public synchronized void putEquipmentDocuments(int equipmentId,JSONObject response){
+        ContentValues cv=new ContentValues();
+        cv.put("name","documents_"+equipmentId);
+        cv.put("body",response.toString());
+        put(getWritableDatabase(),"metadata",cv);
+    }
+    public synchronized JSONObject getEquipmentDocuments(int equipmentId){
+        return find("SELECT body FROM metadata WHERE name=?","documents_"+equipmentId);
+    }
     public synchronized JSONObject getTemplates() {
         return find("SELECT body FROM metadata WHERE name=?","vgp_templates");
     }
