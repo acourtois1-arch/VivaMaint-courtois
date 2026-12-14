@@ -10031,3 +10031,9 @@ msgstr "PDF checksum"
 
 msgid "Tous les points du controle doivent recevoir un statut."
 msgstr "Every inspection point must have a status."
+
+msgid "modele de grille VGP"
+msgstr "VGP checklist template"
+
+msgid "Une VGP avec un point non satisfaisant ou non verifie ne peut pas etre classee conforme."
+msgstr "A VGP with an unsatisfactory or uninspected point cannot be marked compliant."
