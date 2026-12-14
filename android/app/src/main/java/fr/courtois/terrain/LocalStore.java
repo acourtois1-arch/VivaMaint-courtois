@@ -207,6 +207,17 @@ public final class LocalStore extends SQLiteOpenHelper {
         }catch(Exception ignored){}
         return rows;
     }
+    public synchronized List<JSONObject> pendingMaintenance(int equipmentId){
+        List<JSONObject> result=new ArrayList<>();
+        for(JSONObject op:pending()){
+            if("maintenance.record".equals(op.optString("kind"))){
+                JSONObject payload=op.optJSONObject("payload");
+                if(payload!=null && payload.optInt("equipment_id")==equipmentId)result.add(payload);
+            }
+        }
+        return result;
+    }
+
     public synchronized void done(String uuid){getWritableDatabase().delete("pending","uuid=?",new String[]{uuid});}
     public synchronized void failed(String uuid,String reason){
         ContentValues cv=new ContentValues();cv.put("last_error",reason);
