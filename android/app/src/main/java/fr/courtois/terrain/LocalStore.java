@@ -21,7 +21,7 @@ public final class LocalStore extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE barcodes (value TEXT PRIMARY KEY, item_id INTEGER)");
         db.execSQL("CREATE TABLE warehouses (id INTEGER PRIMARY KEY, code TEXT, body TEXT)");
         db.execSQL("CREATE TABLE controls (id INTEGER PRIMARY KEY, equipment_id INTEGER, body TEXT)");
-        db.execSQL("CREATE TABLE pending (uuid TEXT PRIMARY KEY, kind TEXT, payload TEXT, last_error TEXT DEFAULT '')");
+        db.execSQL("CREATE TABLE pending (uuid TEXT PRIMARY KEY, kind TEXT, payload TEXT, last_error TEXT DEFAULT '', attachment_path TEXT DEFAULT '')");
         db.execSQL("CREATE TABLE movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
