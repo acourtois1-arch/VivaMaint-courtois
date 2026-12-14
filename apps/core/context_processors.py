@@ -32,6 +32,10 @@ def _guess_active(namespace, url_name):
             return "referentials"
         return "equipment"
     if namespace == "workorders":
+        if url_name in ("correction_list", "correction_apply"):
+            return "corrections"
+        if url_name == "quick_maintenance":
+            return "quick_maintenance"
         if url_name.startswith("request"):
             return "requests"
         if url_name.startswith("failure"):
