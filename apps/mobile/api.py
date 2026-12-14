@@ -66,6 +66,7 @@ class ControlPayload(serializers.Serializer):
     kind = serializers.ChoiceField(choices=EquipmentControl.Kind.choices)
     performed_on = serializers.DateField()
     next_due_on = serializers.DateField(required=False, allow_null=True)
+    interval_months = serializers.ChoiceField(choices=[3, 6, 12, 24], required=False, allow_null=True)
     result = serializers.ChoiceField(choices=EquipmentControl.Result.choices)
     inspector = serializers.CharField(max_length=160, required=False, allow_blank=True, default="")
     report_reference = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
@@ -281,6 +282,7 @@ def _execute(kind, payload, user):
             kind=payload["kind"],
             performed_on=payload["performed_on"],
             next_due_on=payload.get("next_due_on"),
+            interval_months=payload.get("interval_months"),
             result=payload["result"],
             inspector=payload["inspector"],
             report_reference=payload["report_reference"],

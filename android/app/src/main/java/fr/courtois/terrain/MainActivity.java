@@ -1,6 +1,9 @@
 package fr.courtois.terrain;
 
 import android.os.Bundle;
+import android.app.DatePickerDialog;
+import java.util.Calendar;
+import java.util.function.Consumer;
 import android.net.Uri;
 import android.widget.Spinner;
 import android.widget.ArrayAdapter;
@@ -97,7 +100,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(76,76);
         iconParams.setMargins(0,0,20,0);banner.addView(emblem,iconParams);
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.3.1-beta.1");
+        TextView kicker=new TextView(this);kicker.setText("COURTOIS TERRAIN  •  v0.4.0-beta.1");
         kicker.setTextSize(11);kicker.setTextColor(Color.rgb(255,169,48));labels.addView(kicker);
         heading=new TextView(this);heading.setText(title);heading.setTextSize(24);
         heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.setTextColor(Color.WHITE);
@@ -158,7 +161,18 @@ public class MainActivity extends AppCompatActivity {
     private EditText field(LinearLayout layout,String hint,boolean secret){
         EditText e=new EditText(this);e.setHint(hint);
         if(secret)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        layout.addView(e);return e;
+        e.setTextSize(15);
+        e.setPadding(dp(13),dp(10),dp(12),dp(10));
+        e.setMinimumHeight(dp(52));
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(Color.WHITE);
+        shape.setCornerRadius(dp(12));
+        shape.setStroke(dp(1),Color.rgb(197,215,234));
+        e.setBackground(shape);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,dp(5),0,dp(8));
+        layout.addView(e,lp);
+        return e;
     }
     private void message(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     private void background(Checked task,Runnable success){
@@ -419,7 +433,7 @@ public class MainActivity extends AppCompatActivity {
         tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
         if(meters!=null && meters.length()>0)
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
-        tile(action,"✓","CT / VGP","Verifier et joindre PDF",()->control(eq),false);
+        tile(action,"✓","VGP / CT","Grille interne ou controle technique",()->control(eq),false);
         sectionTitle("Historique des maintenances");
         for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){
             label("◷ EN ATTENTE • "+pending.optString("performed_on")+" • "+
@@ -470,14 +484,116 @@ public class MainActivity extends AppCompatActivity {
         button("Retour aux articles",()->catalog(false));
         button("Accueil",this::showHome);
     }
+    private void selectCachedArticle(EditText target){
+        LinearLayout wrapper=new LinearLayout(this);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        wrapper.setPadding(dp(18),dp(10),dp(18),dp(10));
+        EditText search=field(wrapper,"Rechercher un article / code-barres",false);
+        LinearLayout matches=new LinearLayout(this);matches.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+        scroll.addView(matches);
+        wrapper.addView(scroll,new LinearLayout.LayoutParams(-1,dp(300)));
+        AlertDialog picker=new AlertDialog.Builder(this).setTitle("Choisir une piece")
+            .setView(wrapper).setNegativeButton("Annuler",null).create();
+        Runnable refresh=()->{
+            matches.removeAllViews();
+            List<JSONObject> items=db.searchCatalog(false,search.getText().toString(),35,0);
+            if(items.isEmpty()){
+                TextView empty=new TextView(this);empty.setText("Aucun article en cache");
+                matches.addView(empty);
+            }
+            for(JSONObject item:items){
+                Button row=new Button(this);
+                row.setAllCaps(false);row.setText(labelOf(item,false));
+                matches.addView(row);
+                row.setOnClickListener(v->{
+                    target.setText(item.optString("reference"));picker.dismiss();
+                });
+            }
+        };
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(Editable s){refresh.run();}
+        });
+        picker.show();refresh.run();
+    }
+
+    private void chooseWarehouse(EditText target){
+        List<JSONObject> warehouses=db.list("warehouses",1000);
+        String[] names=new String[warehouses.size()];
+        for(int i=0;i<names.length;i++)
+            names[i]=warehouses.get(i).optString("code")+" - "+
+                     warehouses.get(i).optString("name");
+        new AlertDialog.Builder(this).setTitle("Magasin")
+            .setItems(names,(d,i)->target.setText(warehouses.get(i).optString("code")))
+            .setNegativeButton("Annuler",null).show();
+    }
+
+    private void chooseDate(EditText target){
+        Calendar cal=Calendar.getInstance();
+        try{
+            String[] bits=target.getText().toString().split("-");
+            if(bits.length==3)cal.set(Integer.parseInt(bits[0]),Integer.parseInt(bits[1])-1,Integer.parseInt(bits[2]));
+        }catch(Exception ignored){}
+        new DatePickerDialog(this,(picker,y,m,d)->target.setText(String.format(
+                java.util.Locale.ROOT,"%04d-%02d-%02d",y,m+1,d)),
+                cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH)).show();
+    }
+
+    private void chooseValue(EditText target,String title,String[] values){
+        new AlertDialog.Builder(this).setTitle(title).setItems(values,(dialog,index)->target.setText(values[index]))
+                .setNegativeButton("Annuler",null).show();
+    }
+
+    private String addMonths(String date,int months)throws Exception{
+        String[] v=date.split("-");
+        if(v.length!=3)throw new Exception("Date de verification invalide");
+        Calendar cal=new java.util.GregorianCalendar();
+        cal.setLenient(false);
+        cal.set(Integer.parseInt(v[0]),Integer.parseInt(v[1])-1,Integer.parseInt(v[2]));
+        int day=cal.get(Calendar.DAY_OF_MONTH);
+        cal.set(Calendar.DAY_OF_MONTH,1);
+        cal.add(Calendar.MONTH,months);
+        day=Math.min(day,cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+        cal.set(Calendar.DAY_OF_MONTH,day);
+        return String.format(java.util.Locale.ROOT,"%04d-%02d-%02d",cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH)+1,cal.get(Calendar.DAY_OF_MONTH));
+    }
+
     private void form(String title,String[] names,boolean[] secret,FormSubmit submit){
         LinearLayout layout=new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(20),dp(10),dp(20),dp(15));
         EditText[] fields=new EditText[names.length];
         for(int i=0;i<names.length;i++){
-            fields[i]=field(layout,names[i],secret!=null&&secret[i]);
-            if(names[i].startsWith("Date (") || names[i].startsWith("Date du controle"))
+            TextView label=new TextView(this);
+            label.setText(names[i]);
+            label.setTextColor(Color.rgb(8,45,87));
+            label.setTextSize(14);
+            label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            label.setPadding(dp(1),dp(7),0,0);
+            layout.addView(label);
+            fields[i]=field(layout,"Toucher pour choisir / saisir",secret!=null&&secret[i]);
+            final EditText fieldValue=fields[i];
+            String name=names[i];
+            if(name.startsWith("Date (") || name.startsWith("Date du controle")){
                 fields[i].setText(new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.FRANCE).format(new Date()));
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fieldValue));
+            }else if(name.startsWith("Prochaine echeance manuelle")){
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseDate(fieldValue));
+            }else if(name.startsWith("Reference de piece")){
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->selectCachedArticle(fieldValue));
+            }else if(name.equals("Code magasin")){
+                fields[i].setFocusable(false);fields[i].setOnClickListener(v->chooseWarehouse(fieldValue));
+            }else if(name.startsWith("Resultat du controle")){
+                fields[i].setFocusable(false);
+                fields[i].setOnClickListener(v->chooseValue(fieldValue,"Resultat",
+                    new String[]{"Conforme","Avec observations","Non conforme"}));
+            }else if(name.startsWith("Periodicite")){
+                fields[i].setFocusable(false);
+                fields[i].setOnClickListener(v->chooseValue(fieldValue,"Prochaine verification",
+                    new String[]{"3 mois","6 mois","12 mois","24 mois","Manuelle"}));
+            }
         }
         ScrollView scroll=new ScrollView(this);scroll.addView(layout);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(scroll)
@@ -623,23 +739,41 @@ public class MainActivity extends AppCompatActivity {
     }
     private void control(JSONObject eq){
         String[] kinds={"CT - Controle technique","VGP - Verification generale periodique","Autre controle"};
-        new AlertDialog.Builder(this).setTitle("Type de controle").setItems(kinds,(d,which)->{
+        new AlertDialog.Builder(this).setTitle("Type de controle").setItems(kinds,(dialog,which)->{
             String kind=which==0?"ct":which==1?"vgp":"other";
             form("Controle "+kinds[which],
-                 new String[]{"Date (AAAA-MM-JJ)","Prochaine echeance (AAAA-MM-JJ, facultatif)",
-                              "Resultat : pass, observations ou fail","Organisme / verificateur",
-                              "Reference du rapport","Observations"},null,v->{
-                String result=v[2].isEmpty()?"observations":v[2];
-                if(!result.equals("pass")&&!result.equals("observations")&&!result.equals("fail"))
-                    throw new Exception("Resultat invalide");
-                if(!v[0].matches("\\d{4}-\\d{2}-\\d{2}"))
-                    throw new Exception("Date attendue au format AAAA-MM-JJ");
-                JSONObject x=new JSONObject();x.put("equipment_id",eq.getInt("id"));x.put("kind",kind);
-                x.put("performed_on",v[0]);if(!v[1].isEmpty())x.put("next_due_on",v[1]);
-                x.put("result",result);x.put("inspector",v[3]);x.put("report_reference",v[4]);x.put("notes",v[5]);
+                 new String[]{"Date (AAAA-MM-JJ)","Periodicite en mois (3 / 6 / 12 / 24)",
+                              "Prochaine echeance manuelle (facultatif)","Resultat du controle",
+                              "Organisme / verificateur","Reference du rapport","Observations"},
+                 null,values->{
+                String[] allowed={"Conforme","Avec observations","Non conforme"};
+                String[] codes={"pass","observations","fail"};
+                String result="";
+                for(int i=0;i<allowed.length;i++)if(allowed[i].equals(values[3]))result=codes[i];
+                if(result.isEmpty())throw new Exception("Choisissez le resultat dans le menu deroulant");
+                if(!values[0].matches("\\d{4}-\\d{2}-\\d{2}"))
+                    throw new Exception("Date requise au format AAAA-MM-JJ");
+                JSONObject x=new JSONObject();
+                x.put("equipment_id",eq.getInt("id"));x.put("kind",kind);
+                x.put("performed_on",values[0]);x.put("result",result);
+                x.put("inspector",values[4]);x.put("report_reference",values[5]);
+                x.put("notes",values[6]);
+                if(values[1].matches("(3|6|12|24) mois")){
+                    int months=Integer.parseInt(values[1].split(" ")[0]);
+                    x.put("interval_months",months);
+                    x.put("next_due_on",addMonths(values[0],months));
+                    message("Prochaine echeance calculee : "+x.getString("next_due_on"));
+                }else if(!values[2].isEmpty()){
+                    if(!values[2].matches("\\d{4}-\\d{2}-\\d{2}"))
+                        throw new Exception("Echeance manuelle invalide");
+                    x.put("next_due_on",values[2]);
+                }else if(values[1].isEmpty() || values[1].equals("Manuelle")){
+                    throw new Exception("Indiquez une date d'echeance manuelle ou choisissez 3, 6, 12 ou 24 mois");
+                }
                 if(kind.equals("vgp"))chooseVgpTemplate(x);
                 else if(kind.equals("ct"))askControlPhoto(x);
-                else {db.enqueue("control.record",x);SyncWorker.enqueue(this);message("Controle en attente");}
+                else {db.enqueue("control.record",x);SyncWorker.enqueue(this);
+                      message("Controle en attente de synchronisation");}
             });
         }).show();
     }
@@ -666,53 +800,89 @@ public class MainActivity extends AppCompatActivity {
     private void editVgpChecklist(JSONObject control,String code,JSONObject template){
         JSONArray items=template.optJSONArray("items");
         if(items==null)return;
-        final String[] states={"NV","S","NS","SO","NA"};
+        final boolean dual=template.optBoolean("dual_state",false);
+        final String[] states={"— Choisir —","S","NS","SO","NV","NA"};
         ScrollView scroll=new ScrollView(this);
         LinearLayout layout=new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(20,12,20,12);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(10),dp(18),dp(10));
         scroll.addView(layout);
-        ArrayList<Spinner> selects=new ArrayList<>();
+        TextView summary=new TextView(this);
+        summary.setText(dual?"Etat / presence et essai a renseigner pour chaque element. "+
+                       "NS et NV necessitent une conclusion prudente.":
+                       "Selectionnez un resultat pour chaque element.");
+        layout.addView(summary);
+        ArrayList<Spinner> conservation=new ArrayList<>();
+        ArrayList<Spinner> essais=new ArrayList<>();
         ArrayList<EditText> notes=new ArrayList<>();
+        String lastGroup="";
         for(int i=0;i<items.length();i++){
             JSONArray row=items.optJSONArray(i);
             if(row==null)continue;
+            String group=row.optString(2,"");
+            if(!group.isEmpty()&&!group.equals(lastGroup)){
+                TextView section=new TextView(this);
+                section.setText(group);section.setTextSize(17);section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+                section.setTextColor(Color.rgb(8,45,87));section.setPadding(0,dp(22),0,dp(8));
+                layout.addView(section);
+            }
+            lastGroup=group;
             TextView title=new TextView(this);
-            title.setText(row.optString(1));title.setTextSize(15);title.setPadding(0,12,0,4);
-            layout.addView(title);
-            Spinner spinner=new Spinner(this);
+            title.setText(row.optString(1));title.setTextSize(15);
+            title.setPadding(0,dp(13),0,dp(4));layout.addView(title);
+            TextView stateLabel=new TextView(this);stateLabel.setText("Etat / presence");layout.addView(stateLabel);
+            Spinner first=new Spinner(this);
             ArrayAdapter<String> adapter=new ArrayAdapter<>(this,
                     android.R.layout.simple_spinner_dropdown_item,states);
-            spinner.setAdapter(adapter);
-            layout.addView(spinner);selects.add(spinner);
+            first.setAdapter(adapter);layout.addView(first);conservation.add(first);
+            if(dual){
+                TextView testLabel=new TextView(this);testLabel.setText("Essai de fonctionnement");
+                layout.addView(testLabel);
+                Spinner test=new Spinner(this);test.setAdapter(adapter);
+                layout.addView(test);essais.add(test);
+            }
             EditText note=new EditText(this);
-            note.setTextSize(13);note.setHint("Observation / anomalie");
-            note.setSingleLine(true);layout.addView(note);notes.add(note);
+            note.setTextSize(13);note.setHint("Observation / anomalie / N°");
+            note.setSingleLine(false);note.setMinLines(1);layout.addView(note);notes.add(note);
         }
-        new AlertDialog.Builder(this).setTitle(template.optString("title"))
-                .setView(scroll).setPositiveButton("Enregistrer la grille",(d,w)->{
-                    try{
-                        JSONObject result=new JSONObject();
-                        boolean incomplete=false;int count=0;
-                        for(int i=0;i<items.length();i++){
-                            JSONArray row=items.optJSONArray(i);if(row==null)continue;
-                            JSONObject entry=new JSONObject();
-                            String state=states[selects.get(count).getSelectedItemPosition()];
-                            if(state.equals("NV")||state.equals("NS"))incomplete=true;
-                            entry.put("state",state);
-                            entry.put("note",notes.get(count).getText().toString().trim());
-                            result.put(row.getString(0),entry);
-                            count++;
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(template.optString("title"))
+                .setView(scroll).setPositiveButton("Enregistrer la grille",null)
+                .setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(unused->dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(v->{
+                try{
+                    JSONObject result=new JSONObject();
+                    boolean incomplete=false;int count=0;
+                    for(int i=0;i<items.length();i++){
+                        JSONArray row=items.optJSONArray(i);if(row==null)continue;
+                        int selection=conservation.get(count).getSelectedItemPosition();
+                        if(selection==0)throw new Exception("Etat / presence non renseigne : "+row.optString(1));
+                        String state=states[selection];
+                        JSONObject entry=new JSONObject();entry.put("state",state);
+                        if(state.equals("NS")||state.equals("NV"))incomplete=true;
+                        if(dual){
+                            int testIndex=essais.get(count).getSelectedItemPosition();
+                            if(testIndex==0)throw new Exception("Essai non renseigne : "+row.optString(1));
+                            String testState=states[testIndex];entry.put("test_state",testState);
+                            if(testState.equals("NS")||testState.equals("NV"))incomplete=true;
                         }
-                        if(incomplete && "pass".equals(control.optString("result"))){
-                            message("Une VGP avec NV ou NS ne peut pas etre declaree conforme. Choisissez Observations ou Non conforme.");
-                            return;
-                        }
-                        control.put("template_code",code);control.put("checklist",result);
-                        db.enqueue("control.record",control);SyncWorker.enqueue(this);
-                        message("Grille VGP conservee hors ligne");
-                    }catch(Exception e){message("Erreur grille : "+e.getMessage());}
-                })
-                .setNegativeButton("Annuler",null).show();
+                        String observation=notes.get(count).getText().toString().trim();
+                        if(dual && (state.equals("NS")||state.equals("NV")||
+                                "NS".equals(entry.optString("test_state"))||
+                                "NV".equals(entry.optString("test_state"))) && observation.isEmpty())
+                            throw new Exception("Observation obligatoire : "+row.optString(1));
+                        entry.put("note",observation);
+                        result.put(row.getString(0),entry);
+                        count++;
+                    }
+                    if(incomplete && "pass".equals(control.optString("result")))
+                        throw new Exception("Controle avec NS ou NV : selectionnez Observations ou Non conforme.");
+                    control.put("template_code",code);control.put("checklist",result);
+                    db.enqueue("control.record",control);SyncWorker.enqueue(this);
+                    dialog.dismiss();showHome();
+                    message("Grille VGP enregistree hors ligne pour synchronisation.");
+                }catch(Exception e){message("Grille : "+e.getMessage());}
+            }));
+        dialog.show();
     }
 
     private void askControlPhoto(JSONObject control){

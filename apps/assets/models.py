@@ -226,6 +226,8 @@ class EquipmentControl(TenantScopedModel):
     kind = models.CharField(_("type de controle"), max_length=12, choices=Kind.choices)
     performed_on = models.DateField(_("date de verification"))
     next_due_on = models.DateField(_("prochaine echeance"), null=True, blank=True)
+    interval_months = models.PositiveSmallIntegerField(_("periodicite en mois"), null=True, blank=True,
+                                                      choices=[(3, "3 mois"), (6, "6 mois"), (12, "12 mois"), (24, "24 mois")])
     result = models.CharField(_("resultat"), max_length=16, choices=Result.choices)
     inspector = models.CharField(_("organisme / controleur"), max_length=160, blank=True)
     report_reference = models.CharField(_("reference du rapport"), max_length=120, blank=True)
@@ -244,6 +246,9 @@ class EquipmentControl(TenantScopedModel):
 
     def clean(self):
         self.check_same_tenant(equipment=self.equipment if self.equipment_id else None)
+        if self.interval_months and self.performed_on:
+            from .control_due import next_due_date
+            self.next_due_on = next_due_date(self.performed_on, self.interval_months)
         from django.core.exceptions import ValidationError as InputError
         try:
             validate_checklist(self.template_code, self.checklist)
@@ -253,11 +258,12 @@ class EquipmentControl(TenantScopedModel):
             raise InputError({"template_code": "Une grille VGP ne concerne que les VGP."})
         if self.template_code and self.kind == self.Kind.VGP:
             from .vgp_checklists import TEMPLATES
-            expected = {key for key, _label in TEMPLATES[self.template_code]["items"]}
+            expected = {row[0] for row in TEMPLATES[self.template_code]["items"]}
             if set(self.checklist) != expected:
                 raise InputError({"checklist": "Tous les points VGP doivent etre renseignes."})
             if self.result == self.Result.PASS and any(
-                entry.get("state") in {"NS", "NV"} for entry in self.checklist.values()
+                entry.get("state") in {"NS", "NV"} or entry.get("test_state") in {"NS", "NV"}
+                for entry in self.checklist.values()
             ):
                 raise InputError({"result": "Une VGP avec un point non satisfaisant ou non verifie ne peut pas etre classee conforme."})
         if self.report_pdf:

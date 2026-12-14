@@ -112,7 +112,7 @@ class EquipmentControlForm(forms.ModelForm):
 
     class Meta:
         model = EquipmentControl
-        fields = ["kind", "template_code", "checklist", "performed_on", "next_due_on",
+        fields = ["kind", "template_code", "checklist", "performed_on", "interval_months", "next_due_on",
                   "result", "inspector", "report_reference", "report_pdf", "notes"]
         widgets = {
             "performed_on": DateInput(),
@@ -138,13 +138,17 @@ class EquipmentControlForm(forms.ModelForm):
             self.add_error("checklist_data", str(exc))
             checklist = {}
         if template and data.get("kind") == EquipmentControl.Kind.VGP:
-            expected = {key for key, _label in TEMPLATES[template]["items"]}
+            expected = {row[0] for row in TEMPLATES[template]["items"]}
             if set(checklist) != expected:
                 self.add_error("checklist_data", _("Tous les points du controle doivent recevoir un statut."))
             if data.get("result") == EquipmentControl.Result.PASS and any(
-                entry.get("state") in {"NV", "NS"} for entry in checklist.values()
+                entry.get("state") in {"NV", "NS"} or entry.get("test_state") in {"NV", "NS"}
+                for entry in checklist.values()
             ):
                 self.add_error("result", _("Une VGP avec un point non satisfaisant ou non verifie ne peut pas etre classee conforme."))
+        if data.get("interval_months") and data.get("performed_on"):
+            from .control_due import next_due_date
+            data["next_due_on"] = next_due_date(data["performed_on"], data["interval_months"])
         data["_checklist"] = checklist
         data["checklist"] = checklist
         return data
