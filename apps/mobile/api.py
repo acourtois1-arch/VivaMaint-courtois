@@ -11,6 +11,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.http import FileResponse
 from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import APIException
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -20,13 +22,13 @@ from rest_framework.views import APIView
 
 from apps.accounts.forms import LoginForm
 from rest_framework.authtoken.models import Token
-from apps.assets.models import Equipment, EquipmentControl, Meter
+from apps.assets.models import Equipment, EquipmentControl, EquipmentMaintenance, Meter
 from apps.assets.vgp_checklists import TEMPLATES, validate_checklist
 from apps.assets.services import record_reading
 from apps.core.api import TenantAPIMixin
 from apps.core.models import AuditLog
 from apps.core.services import log_action
-from apps.inventory.models import Item, Warehouse
+from apps.inventory.models import Item, ItemBarcode, StockLevel, Warehouse
 from apps.inventory import services as stock_services
 from apps.workorders import services as work_services
 from apps.workorders.models import Priority
@@ -39,6 +41,10 @@ COMMAND_CAPABILITIES = {
     "meter.record": "meters.record",
     "stock.issue": "stock.move",
     "stock.receive": "stock.move",
+    "maintenance.record": ("workorders.execute", "workorders.manage", "assets.manage"),
+    "item.create": "inventory.manage",
+    "item.update": "inventory.manage",
+    "item.archive": "inventory.manage",
 }
 
 
@@ -99,16 +105,163 @@ class StockReceivePayload(serializers.Serializer):
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
+class MaintenancePayload(serializers.Serializer):
+    equipment_id = serializers.IntegerField(min_value=1)
+    kind = serializers.ChoiceField(choices=EquipmentMaintenance.Kind.choices)
+    performed_on = serializers.DateField()
+    description = serializers.CharField(allow_blank=False, max_length=5000)
+    meter_value = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0,
+                                          allow_null=True, required=False)
+    item_id = serializers.IntegerField(min_value=1, required=False)
+    warehouse_id = serializers.IntegerField(min_value=1, required=False)
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3,
+                                        min_value=Decimal("0.001"), required=False)
+
+    def validate(self, attrs):
+        supplied = [name in attrs for name in ("item_id", "warehouse_id", "quantity")]
+        if any(supplied) and not all(supplied):
+            raise serializers.ValidationError(
+                {"item_id": "Pour sortir une piece, selectionnez article, magasin et quantite."})
+        return attrs
+
+
+class ItemFields(serializers.Serializer):
+    reference = serializers.CharField(max_length=40)
+    designation = serializers.CharField(max_length=200)
+    brand = serializers.CharField(max_length=100, allow_blank=True, required=False, default="")
+    unit = serializers.ChoiceField(choices=Item.Unit.choices, required=False, default=Item.Unit.PIECE)
+    unit_price = serializers.DecimalField(max_digits=14, decimal_places=3, min_value=0, required=False,
+                                          default=Decimal("0"))
+    min_stock = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0, required=False,
+                                         default=Decimal("0"))
+    max_stock = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0,
+                                         allow_null=True, required=False, default=None)
+    notes = serializers.CharField(max_length=3000, allow_blank=True, required=False, default="")
+    barcode = serializers.CharField(max_length=128, allow_blank=True, required=False, default="")
+
+    def validate(self, attrs):
+        attrs["reference"] = attrs["reference"].strip().upper()
+        attrs["barcode"] = attrs.get("barcode", "").strip()
+        if not attrs["reference"] or not attrs["designation"].strip():
+            raise serializers.ValidationError("La reference et la designation sont obligatoires.")
+        if attrs.get("max_stock") is not None and attrs["max_stock"] < attrs["min_stock"]:
+            raise serializers.ValidationError({"max_stock": "Le maximum doit depasser le minimum."})
+        return attrs
+
+
+class ItemUpdatePayload(ItemFields):
+    item_id = serializers.IntegerField(min_value=1)
+    expected_updated_at = serializers.DateTimeField()
+
+
+class ItemArchivePayload(serializers.Serializer):
+    item_id = serializers.IntegerField(min_value=1)
+    expected_updated_at = serializers.DateTimeField()
+
+
+class EditConflict(APIException):
+    status_code = 409
+    default_detail = "Cette fiche a change sur le serveur. Synchronisez avant de modifier."
+
+
 PAYLOAD_SERIALIZERS = {
     "request.create": WorkRequestPayload,
     "control.record": ControlPayload,
     "meter.record": MeterPayload,
     "stock.issue": StockIssuePayload,
     "stock.receive": StockReceivePayload,
+    "maintenance.record": MaintenancePayload,
+    "item.create": ItemFields,
+    "item.update": ItemUpdatePayload,
+    "item.archive": ItemArchivePayload,
 }
 
 
+def _sync_barcode(item, value, user):
+    """Un seul code-barres principal depuis le mobile, sans effacer les autres."""
+    value = value.strip()
+    if not value:
+        return
+    if Item.objects.filter(reference__iexact=value).exclude(pk=item.pk).exists():
+        raise DjangoValidationError({"barcode": "Code deja utilise comme reference."})
+    clash = ItemBarcode.objects.filter(value__iexact=value).exclude(item=item).first()
+    if clash:
+        raise DjangoValidationError({"barcode": "Code-barres deja associe a un autre article."})
+    if not ItemBarcode.objects.filter(item=item, value__iexact=value).exists():
+        barcode = ItemBarcode(item=item, value=value, created_by=user)
+        barcode.full_clean()
+        barcode.save()
+
+
+def _item_data(item, payload, *, is_update=False):
+    for name in ("reference", "designation", "brand", "unit", "unit_price",
+                 "min_stock", "max_stock", "notes"):
+        if name in payload:
+            setattr(item, name, payload[name])
+    if not is_update:
+        item.is_active = True
+    item.full_clean()
+
+
+def _assert_fresh(item, expected):
+    if item.updated_at != expected:
+        raise EditConflict()
+
+
 def _execute(kind, payload, user):
+    if kind == "maintenance.record":
+        equipment = get_object_or_404(Equipment, pk=payload["equipment_id"])
+        item = warehouse = movement = None
+        if "item_id" in payload:
+            item = get_object_or_404(Item, pk=payload["item_id"], is_active=True)
+            warehouse = get_object_or_404(Warehouse, pk=payload["warehouse_id"], is_active=True)
+            movement = stock_services.issue(
+                item=item, warehouse=warehouse, quantity=payload["quantity"],
+                user=user, equipment=equipment,
+                reason="Maintenance : "+payload["description"][:220],
+            )
+        entry = EquipmentMaintenance(
+            equipment=equipment, kind=payload["kind"], performed_on=payload["performed_on"],
+            description=payload["description"].strip(), meter_value=payload.get("meter_value"),
+            item=item, quantity=payload.get("quantity"), stock_movement=movement,
+            technician_name=user.get_full_name() or user.username, created_by=user,
+        )
+        entry.full_clean()
+        entry.save()
+        log_action(AuditLog.Action.CREATE, user=user, obj=entry)
+        return {"object": "maintenance", "id": entry.pk, "equipment_id": equipment.pk,
+                "stock_movement_id": movement.pk if movement else None}
+
+    if kind in {"item.create", "item.update", "item.archive"}:
+        if kind == "item.create":
+            obj = Item(created_by=user)
+            _item_data(obj, payload)
+            if Item.objects.filter(reference__iexact=obj.reference).exists():
+                raise DjangoValidationError({"reference": "Cette reference existe deja."})
+            obj.save()
+            _sync_barcode(obj, payload.get("barcode", ""), user)
+            log_action(AuditLog.Action.CREATE, user=user, obj=obj)
+        else:
+            obj = get_object_or_404(Item.objects.select_for_update(), pk=payload["item_id"])
+            _assert_fresh(obj, payload["expected_updated_at"])
+            if kind == "item.update":
+                _item_data(obj, payload, is_update=True)
+                if Item.objects.filter(reference__iexact=obj.reference).exclude(pk=obj.pk).exists():
+                    raise DjangoValidationError({"reference": "Cette reference existe deja."})
+                obj.save()
+                _sync_barcode(obj, payload.get("barcode", ""), user)
+                log_action(AuditLog.Action.UPDATE, user=user, obj=obj)
+            else:
+                if StockLevel.objects.filter(item=obj, quantity__gt=0).exists():
+                    raise DjangoValidationError({"item": "Stock encore positif : vider ou transferer le stock avant archivage."})
+                obj.is_active = False
+                obj.save(update_fields=["is_active", "updated_at"])
+                log_action(AuditLog.Action.UPDATE, user=user, obj=obj,
+                           changes={"is_active": ["true", "false"]})
+        return {"object": "item", "id": obj.pk, "reference": obj.reference,
+                "archived": not obj.is_active}
+
+
     if kind == "request.create":
         equipment = get_object_or_404(Equipment, pk=payload["equipment_id"])
         obj = work_services.create_request(
@@ -276,7 +429,10 @@ class MobileOperationView(TenantAPIMixin, APIView):
         envelope.is_valid(raise_exception=True)
         args = envelope.validated_data
         kind = args["kind"]
-        if not request.user.has_capability(COMMAND_CAPABILITIES[kind]):
+        required = COMMAND_CAPABILITIES[kind]
+        allowed = (any(request.user.has_capability(cap) for cap in required)
+                   if isinstance(required, tuple) else request.user.has_capability(required))
+        if not allowed:
             return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
 
         payload_serializer = PAYLOAD_SERIALIZERS[kind](data=args["payload"])
