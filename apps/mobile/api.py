@@ -335,6 +335,9 @@ class MobileProfileView(TenantAPIMixin, APIView):
 
     def get(self, request):
         user = request.user
+        if not any(user.has_capability(name) for name in
+                   ("assets.view", "inventory.view", "workorders.execute", "assets.manage")):
+            return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
         return Response({
             "user": {"id": user.pk, "username": user.username,
                      "first_name": user.first_name, "last_name": user.last_name},
