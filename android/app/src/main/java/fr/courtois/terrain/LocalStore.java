@@ -25,7 +25,9 @@ public final class LocalStore extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Mise a niveau de schema non prise en charge.");
+        if(oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS movements (id INTEGER PRIMARY KEY, item_id INTEGER, equipment_id INTEGER, body TEXT)");
+        }
     }
 
     private static void put(SQLiteDatabase db, String table, ContentValues cv) {
