@@ -54,6 +54,7 @@ public final class SyncWorker extends Worker {
             List<JSONObject> movements=ApiClient.all(context,"/api/v1/mobile/mouvements/");
             JSONObject templates=ApiClient.getObject(context,"/api/v1/mobile/vgp-templates/");
             List<JSONObject> maintenance=ApiClient.all(context,"/api/v1/mobile/maintenance/");
+            JSONObject profile=ApiClient.getObject(context,"/api/v1/mobile/profile/");
             db.putEquipment(equipment);
             db.putItems(items);
             db.putWarehouses(warehouses);
@@ -61,6 +62,7 @@ public final class SyncWorker extends Worker {
             db.putMovements(movements);
             db.putTemplates(templates);
             db.putMaintenance(maintenance);
+            PermissionsStore.save(context,profile);
             context.getSharedPreferences("terrain",Context.MODE_PRIVATE).edit()
                     .putLong("last_sync",System.currentTimeMillis()).apply();
             return Result.success();
