@@ -37,7 +37,7 @@ class MobileItemSerializer(serializers.ModelSerializer):
         model = Item
         fields = [
             "id", "reference", "designation", "family", "brand", "manufacturer_reference",
-            "unit", "is_active", "min_stock", "max_stock", "updated_at", "barcodes", "stock_levels",
+            "unit", "unit_price", "notes", "is_active", "min_stock", "max_stock", "updated_at", "barcodes", "stock_levels",
         ]
 
 
