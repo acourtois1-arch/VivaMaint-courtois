@@ -41,6 +41,7 @@ public final class SyncWorker extends Worker {
             List<JSONObject> items=ApiClient.all(context,"/api/v1/mobile/articles/");
             List<JSONObject> warehouses=ApiClient.all(context,"/api/v1/mobile/magasins/");
             List<JSONObject> controls=ApiClient.all(context,"/api/v1/controles/");
+            List<JSONObject> movements=ApiClient.all(context,"/api/v1/mobile/mouvements/");
             db.putEquipment(equipment);
             db.putItems(items);
             db.putWarehouses(warehouses);
