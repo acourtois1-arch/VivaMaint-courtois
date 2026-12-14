@@ -457,8 +457,10 @@ public class MainActivity extends AppCompatActivity {
             entries[3].setText("u");entries[4].setText("0");entries[5].setText("0");
         }
         ScrollView scroll=new ScrollView(this);scroll.addView(layout);
-        new AlertDialog.Builder(this).setTitle(editing?"Modifier l'article":"Creer un article")
-            .setView(scroll).setPositiveButton("Enregistrer",(d,w)->{
+        AlertDialog editor=new AlertDialog.Builder(this).setTitle(editing?"Modifier l'article":"Creer un article")
+            .setView(scroll).setPositiveButton("Enregistrer",null)
+            .setNegativeButton("Annuler",null).create();
+        editor.setOnShowListener(unused->editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 try{
                     String[] v=new String[entries.length];
                     for(int i=0;i<entries.length;i++)v[i]=entries[i].getText().toString().trim();
@@ -477,10 +479,10 @@ public class MainActivity extends AppCompatActivity {
                     }
                     db.enqueue(editing?"item.update":"item.create",x);SyncWorker.enqueue(this);
                     message(editing?"Modification en attente":"Creation d'article en attente");
-                    showHome();
+                    editor.dismiss();showHome();
                 }catch(Exception e){message("Fiche article : "+e.getMessage());}
-            })
-            .setNegativeButton("Annuler",null).show();
+            }));
+        editor.show();
     }
 
     private void archiveArticle(JSONObject item){
