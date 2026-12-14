@@ -460,7 +460,7 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog editor=new AlertDialog.Builder(this).setTitle(editing?"Modifier l'article":"Creer un article")
             .setView(scroll).setPositiveButton("Enregistrer",null)
             .setNegativeButton("Annuler",null).create();
-        editor.setOnShowListener(unused->editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+        editor.setOnShowListener(unused->editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(buttonView->{
                 try{
                     String[] v=new String[entries.length];
                     for(int i=0;i<entries.length;i++)v[i]=entries[i].getText().toString().trim();
