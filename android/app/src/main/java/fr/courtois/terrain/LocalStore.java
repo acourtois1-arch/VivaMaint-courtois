@@ -167,6 +167,6 @@ public final class LocalStore extends SQLiteOpenHelper {
     }
     public synchronized void clearCache(){
         SQLiteDatabase db=getWritableDatabase();
-        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls"})db.delete(table,null,null);
+        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls","movements"})db.delete(table,null,null);
     }
 }
