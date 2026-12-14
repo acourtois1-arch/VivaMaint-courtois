@@ -32,6 +32,9 @@ public final class LocalStore extends SQLiteOpenHelper {
         if(oldVersion < 3) {
             db.execSQL("ALTER TABLE pending ADD COLUMN attachment_path TEXT DEFAULT ''");
         }
+        if(oldVersion < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, body TEXT)");
+        }
     }
 
     private static void put(SQLiteDatabase db, String table, ContentValues cv) {
