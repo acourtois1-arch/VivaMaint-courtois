@@ -71,7 +71,10 @@ def cancel_maintenance(maintenance_id, *, user, reason, request=None):
 def cancel_reading(reading_id, *, user, reason, request=None):
     require_correction_admin(user)
     reason = _reason(reason)
-    reading = MeterReading.objects.select_for_update().select_related("meter", "meter__equipment").get(pk=reading_id)
+    try:
+        reading = MeterReading.objects.select_for_update().select_related("meter", "meter__equipment").get(pk=reading_id)
+    except MeterReading.DoesNotExist as exc:
+        raise PermissionDenied from exc
     if reading.tenant_id != user.tenant_id:
         raise PermissionDenied
     meter = Meter.objects.select_for_update().get(pk=reading.meter_id)
