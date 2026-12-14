@@ -1,0 +1,67 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}Corrections administrateur{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Corrections administrateur</h1>
+    <p class="sub">Annulation tracée de maintenances et de relevés saisis par erreur. Les écritures d'origine sont conservées dans l'historique.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'workorders:quick_maintenance' %}">Retour aux maintenances</a>
+</div>
+<div class="alert alert-warning">Une maintenance avec pièces entraîne un mouvement de stock compensatoire. Un relevé annulé provoque le recalcul du compteur sur la dernière valeur valide. Chaque correction exige un motif.</div>
+<section class="card-em mb-4">
+  <h2>Maintenances</h2>
+  <div class="table-wrap">
+    <table class="table-em">
+      <thead><tr><th>Date</th><th>Machine</th><th>Intervention</th><th>Stock</th><th>Correction</th></tr></thead>
+      <tbody>
+      {% for entry in maintenance_entries %}
+      <tr>
+        <td>{{ entry.performed_on|date:"d/m/Y" }}</td>
+        <td><a href="{{ entry.equipment.get_absolute_url }}">{{ entry.equipment.code }}</a></td>
+        <td>{{ entry.get_kind_display }} — {{ entry.description|truncatechars:90 }}</td>
+        <td>{% if entry.stock_movement %}{{ entry.stock_movement.number }}{% if entry.reversal_movement %} → {{ entry.reversal_movement.number }}{% endif %}{% else %}—{% endif %}</td>
+        <td>
+          {% if entry.cancelled_at %}<span class="badge-em b-gray">Annulée le {{ entry.cancelled_at|date:"d/m/Y H:i" }}</span><div class="small">{{ entry.cancellation_reason }}</div>
+          {% else %}
+          <form method="post" action="{% url 'workorders:correction_apply' 'maintenance' entry.pk %}" class="d-flex flex-wrap gap-2">
+            {% csrf_token %}
+            <input class="form-control" style="min-width:220px;max-width:320px" name="reason" minlength="5" maxlength="500" required placeholder="Motif de correction">
+            <button type="submit" class="btn btn-outline-danger" data-confirm="Annuler cette maintenance ? Une éventuelle pièce sera restituée au stock.">Annuler</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="5">Aucune maintenance.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="card-em">
+  <h2>Relevés d'heures et de kilomètres</h2>
+  <div class="table-wrap">
+    <table class="table-em">
+      <thead><tr><th>Date</th><th>Machine</th><th>Compteur</th><th>Valeur</th><th>Correction</th></tr></thead>
+      <tbody>
+      {% for reading in readings %}
+      <tr>
+        <td>{{ reading.reading_at|date:"d/m/Y H:i" }}</td>
+        <td><a href="{{ reading.meter.equipment.get_absolute_url }}?onglet=compteurs">{{ reading.meter.equipment.code }}</a></td>
+        <td>{{ reading.meter.name }}</td>
+        <td>{{ reading.value }} {{ reading.meter.unit }}</td>
+        <td>
+          {% if reading.cancelled_at %}<span class="badge-em b-gray">Annulé</span><div class="small">{{ reading.cancellation_reason }}</div>
+          {% else %}
+          <form method="post" action="{% url 'workorders:correction_apply' 'reading' reading.pk %}" class="d-flex flex-wrap gap-2">
+            {% csrf_token %}
+            <input class="form-control" name="reason" minlength="5" maxlength="500" required placeholder="Motif de correction">
+            <button type="submit" class="btn btn-outline-danger" data-confirm="Annuler ce relevé et recalculer la dernière valeur valide ?">Annuler</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="5">Aucun relevé.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
