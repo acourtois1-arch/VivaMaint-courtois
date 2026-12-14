@@ -14,6 +14,7 @@ urlpatterns = [
     path("<int:pk>/modifier/", views.EquipmentUpdateView.as_view(), name="equipment_update"),
     path("<int:pk>/controles/nouveau/", views.EquipmentControlCreateView.as_view(), name="equipment_control_create"),
     path("controles/<int:pk>/modifier/", views.EquipmentControlUpdateView.as_view(), name="equipment_control_update"),
+    path("controles/<int:pk>/rapport.pdf", views.equipment_control_pdf, name="equipment_control_pdf"),
     path("<int:pk>/etat/", views.equipment_change_status, name="equipment_change_status"),
     path("<int:pk>/photo/", views.equipment_photo, name="equipment_photo"),
     path("<int:pk>/qr.svg", views.equipment_qr, name="equipment_qr"),
