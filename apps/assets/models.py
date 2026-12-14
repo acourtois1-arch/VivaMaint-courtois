@@ -251,6 +251,15 @@ class EquipmentControl(TenantScopedModel):
             raise InputError({"checklist": str(exc)}) from exc
         if self.template_code and self.kind != self.Kind.VGP:
             raise InputError({"template_code": "Une grille VGP ne concerne que les VGP."})
+        if self.template_code and self.kind == self.Kind.VGP:
+            from .vgp_checklists import TEMPLATES
+            expected = {key for key, _label in TEMPLATES[self.template_code]["items"]}
+            if set(self.checklist) != expected:
+                raise InputError({"checklist": "Tous les points VGP doivent etre renseignes."})
+            if self.result == self.Result.PASS and any(
+                entry.get("state") in {"NS", "NV"} for entry in self.checklist.values()
+            ):
+                raise InputError({"result": "Une VGP avec un point non satisfaisant ou non verifie ne peut pas etre classee conforme."})
         if self.report_pdf:
             if not self.report_pdf.name.lower().endswith(".pdf"):
                 raise InputError({"report_pdf": "Le document doit etre au format PDF."})
