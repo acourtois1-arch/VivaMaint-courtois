@@ -182,6 +182,42 @@ public final class LocalStore extends SQLiteOpenHelper {
         }catch(Exception ignored){}
         return result;
     }
+    /**
+     * Catalogue local pagine : ouvert sans filtre au depart, recherche rapide par
+     * reference, designation, immatriculation, numero de serie et codes-barres.
+     * Les parametres SQL sont lies, jamais concatenes a partir de la saisie.
+     */
+    public synchronized List<JSONObject> searchCatalog(boolean equipment, String term, int limit, int offset){
+        String table=equipment?"equipment":"items";
+        String raw=term==null?"":term.trim();
+        int safeLimit=Math.max(1,Math.min(limit,60));
+        int safeOffset=Math.max(0,offset);
+        String sql="SELECT t.body FROM "+table+" t";
+        List<String> args=new ArrayList<>();
+        if(!raw.isEmpty()){
+            // Echappe les caracteres speciaux LIKE pour la recherche litterale.
+            String pattern="%"+raw.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%";
+            sql+=" WHERE (t.code LIKE ? ESCAPE '\\' OR t.name LIKE ? ESCAPE '\\'"+
+                 " OR t.body LIKE ? ESCAPE '\\'";
+            args.add(pattern);args.add(pattern);args.add(pattern);
+            if(!equipment){
+                sql+=" OR EXISTS (SELECT 1 FROM barcodes b WHERE b.item_id=t.id"+
+                     " AND b.value LIKE ? ESCAPE '\\')";
+                args.add(pattern);
+            }
+            sql+=")";
+        }
+        sql+=" ORDER BY t.code COLLATE NOCASE LIMIT ? OFFSET ?";
+        args.add(String.valueOf(safeLimit));args.add(String.valueOf(safeOffset));
+        List<JSONObject> result=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery(sql,args.toArray(new String[0]))){
+            while(c.moveToNext())result.add(new JSONObject(c.getString(0)));
+        }catch(Exception e){
+            android.util.Log.e("CourtoisLocalStore","Recherche catalogue impossible",e);
+        }
+        return result;
+    }
+
     public synchronized int count(String table){
         if(!table.equals("equipment")&&!table.equals("items")&&!table.equals("pending"))throw new IllegalArgumentException();
         try(Cursor c=getReadableDatabase().rawQuery("SELECT COUNT(*) FROM "+table,null)){return c.moveToFirst()?c.getInt(0):0;}
