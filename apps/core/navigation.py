@@ -31,6 +31,7 @@ SETTINGS_NAVIGATION = [
     {"key": "failure_codes", "label": _("Codes de défaillance"), "icon": "tag", "url_name": "workorders:failure_codes", "capability": "workorders.manage"},
     {"key": "imports", "label": _("Imports de données"), "icon": "upload", "url_name": "imports:home", "capability": "imports.run"},
     {"key": "audit", "label": _("Journal d'activité"), "icon": "history", "url_name": "accounts:audit_list", "capability": "audit.view"},
+    {"key": "corrections", "label": _("Corrections de saisie"), "icon": "edit", "url_name": "workorders:correction_list", "capability": "settings.manage", "admin_only": True},
     {"key": "backups", "label": _("Sauvegardes"), "icon": "download", "url_name": "core:backups", "capability": "settings.manage", "onprem_only": True},
 ]
 
