@@ -12,6 +12,7 @@ NAVIGATION = [
     {"key": "my_orders", "label": _("Mes interventions"), "icon": "user", "url_name": "workorders:my_work_orders", "capability": "workorders.execute", "technician_only": True},
     {"key": "requests", "label": _("Demandes"), "icon": "inbox", "url_name": "workorders:request_list", "capability": "requests.create"},
     {"key": "work_orders", "label": _("Ordres de travail"), "icon": "wrench", "url_name": "workorders:wo_list", "capability": "workorders.view"},
+    {"key": "quick_maintenance", "label": _("Maintenances réalisées"), "icon": "history", "url_name": "workorders:quick_maintenance", "capability": "workorders.view"},
     {"key": "planning", "label": _("Planning"), "icon": "calendar", "url_name": "preventive:planning", "capability": "workorders.view"},
     {"key": "preventive", "label": _("Préventif"), "icon": "repeat", "url_name": "preventive:plan_list", "capability": "preventive.view"},
     {"key": "condition", "label": _("Conditionnel"), "icon": "pulse", "url_name": "condition:overview", "capability": "condition.view"},
