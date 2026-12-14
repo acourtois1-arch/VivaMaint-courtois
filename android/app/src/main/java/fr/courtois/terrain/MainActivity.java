@@ -1,6 +1,15 @@
 package fr.courtois.terrain;
 
 import android.os.Bundle;
+import android.net.Uri;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
+import android.content.res.ColorStateList;
+import androidx.core.content.FileProvider;
+import androidx.activity.result.contract.ActivityResultContracts;
+import java.io.File;
+import java.util.Map;
+import java.util.Iterator;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -35,9 +44,31 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout body;
     private TextView heading;
     private JSONObject selectedEquipment,selectedItem;
+    private JSONObject stagedControl;
+    private File cameraFile;
+    private final ArrayList<File> capturedPages=new ArrayList<>();
     private final ActivityResultLauncher<ScanOptions> scanner=registerForActivityResult(
             new ScanContract(), result -> {
                 if(result.getContents()!=null)openCode(result.getContents().trim());
+            });
+
+    private final ActivityResultLauncher<Uri> picture = registerForActivityResult(
+            new ActivityResultContracts.TakePicture(), success -> {
+                if(Boolean.TRUE.equals(success) && cameraFile!=null && cameraFile.length()>0){
+                    capturedPages.add(cameraFile);
+                    if(capturedPages.size()==1){
+                        new AlertDialog.Builder(this).setTitle("Rapport de controle")
+                                .setMessage("Ajouter la photographie de la deuxieme page ?")
+                                .setPositiveButton("Deuxieme page",(d,w)->takeControlPhoto())
+                                .setNegativeButton("Terminer le PDF",(d,w)->finishControlPdf()).show();
+                    } else finishControlPdf();
+                } else {
+                    if(cameraFile!=null)cameraFile.delete();
+                    new AlertDialog.Builder(this).setTitle("Photo annulee")
+                            .setMessage("Enregistrer le controle sans photo du rapport ?")
+                            .setPositiveButton("Sans photo",(d,w)->queueStagedControl(""))
+                            .setNegativeButton("Reprendre",(d,w)->takeControlPhoto()).show();
+                }
             });
 
     @Override public void onCreate(Bundle b){
@@ -295,15 +326,132 @@ public class MainActivity extends AppCompatActivity {
         String[] kinds={"CT - Controle technique","VGP - Verification generale periodique","Autre controle"};
         new AlertDialog.Builder(this).setTitle("Type de controle").setItems(kinds,(d,which)->{
             String kind=which==0?"ct":which==1?"vgp":"other";
-            form("Controle "+kinds[which],new String[]{"Date du controle (AAAA-MM-JJ)","Prochaine echeance (AAAA-MM-JJ, facultatif)","Resultat (pass, observations, fail)","Organisme","Reference rapport","Observations"},null,v->{
-                String result=v[2].isEmpty()?"pass":v[2];
-                if(!result.equals("pass")&&!result.equals("observations")&&!result.equals("fail"))throw new Exception("Resultat invalide");
+            form("Controle "+kinds[which],
+                 new String[]{"Date (AAAA-MM-JJ)","Prochaine echeance (AAAA-MM-JJ, facultatif)",
+                              "Resultat : pass, observations ou fail","Organisme / verificateur",
+                              "Reference du rapport","Observations"},null,v->{
+                String result=v[2].isEmpty()?"observations":v[2];
+                if(!result.equals("pass")&&!result.equals("observations")&&!result.equals("fail"))
+                    throw new Exception("Resultat invalide");
+                if(!v[0].matches("\\d{4}-\\d{2}-\\d{2}"))
+                    throw new Exception("Date attendue au format AAAA-MM-JJ");
                 JSONObject x=new JSONObject();x.put("equipment_id",eq.getInt("id"));x.put("kind",kind);
                 x.put("performed_on",v[0]);if(!v[1].isEmpty())x.put("next_due_on",v[1]);
                 x.put("result",result);x.put("inspector",v[3]);x.put("report_reference",v[4]);x.put("notes",v[5]);
-                db.enqueue("control.record",x);SyncWorker.enqueue(this);message("Controle en attente");
+                if(kind.equals("vgp"))chooseVgpTemplate(x);
+                else if(kind.equals("ct"))askControlPhoto(x);
+                else {db.enqueue("control.record",x);SyncWorker.enqueue(this);message("Controle en attente");}
             });
         }).show();
+    }
+
+    private void chooseVgpTemplate(JSONObject control){
+        JSONObject templates=db.getTemplates();
+        if(templates==null || templates.length()==0){
+            message("Grilles VGP non telechargees : connectez-vous et synchronisez d'abord.");
+            return;
+        }
+        ArrayList<String> codes=new ArrayList<>();
+        ArrayList<String> names=new ArrayList<>();
+        Iterator<String> keys=templates.keys();
+        while(keys.hasNext()){
+            String code=keys.next();JSONObject data=templates.optJSONObject(code);
+            if(data!=null){codes.add(code);names.add(data.optString("title"));}
+        }
+        new AlertDialog.Builder(this).setTitle("Choisir la grille VGP")
+                .setItems(names.toArray(new String[0]),(d,index)->
+                        editVgpChecklist(control,codes.get(index),templates.optJSONObject(codes.get(index))))
+                .setNegativeButton("Annuler",null).show();
+    }
+
+    private void editVgpChecklist(JSONObject control,String code,JSONObject template){
+        JSONArray items=template.optJSONArray("items");
+        if(items==null)return;
+        final String[] states={"NV","S","NS","SO","NA"};
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout layout=new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(20,12,20,12);
+        scroll.addView(layout);
+        ArrayList<Spinner> selects=new ArrayList<>();
+        ArrayList<EditText> notes=new ArrayList<>();
+        for(int i=0;i<items.length();i++){
+            JSONArray row=items.optJSONArray(i);
+            if(row==null)continue;
+            TextView title=new TextView(this);
+            title.setText(row.optString(1));title.setTextSize(15);title.setPadding(0,12,0,4);
+            layout.addView(title);
+            Spinner spinner=new Spinner(this);
+            ArrayAdapter<String> adapter=new ArrayAdapter<>(this,
+                    android.R.layout.simple_spinner_dropdown_item,states);
+            spinner.setAdapter(adapter);
+            layout.addView(spinner);selects.add(spinner);
+            EditText note=new EditText(this);
+            note.setTextSize(13);note.setHint("Observation / anomalie");
+            note.setSingleLine(true);layout.addView(note);notes.add(note);
+        }
+        new AlertDialog.Builder(this).setTitle(template.optString("title"))
+                .setView(scroll).setPositiveButton("Enregistrer la grille",(d,w)->{
+                    try{
+                        JSONObject result=new JSONObject();
+                        boolean incomplete=false;int count=0;
+                        for(int i=0;i<items.length();i++){
+                            JSONArray row=items.optJSONArray(i);if(row==null)continue;
+                            JSONObject entry=new JSONObject();
+                            String state=states[selects.get(count).getSelectedItemPosition()];
+                            if(state.equals("NV")||state.equals("NS"))incomplete=true;
+                            entry.put("state",state);
+                            entry.put("note",notes.get(count).getText().toString().trim());
+                            result.put(row.getString(0),entry);
+                            count++;
+                        }
+                        if(incomplete && "pass".equals(control.optString("result"))){
+                            message("Une VGP avec NV ou NS ne peut pas etre declaree conforme. Choisissez Observations ou Non conforme.");
+                            return;
+                        }
+                        control.put("template_code",code);control.put("checklist",result);
+                        db.enqueue("control.record",control);SyncWorker.enqueue(this);
+                        message("Grille VGP conservee hors ligne");
+                    }catch(Exception e){message("Erreur grille : "+e.getMessage());}
+                })
+                .setNegativeButton("Annuler",null).show();
+    }
+
+    private void askControlPhoto(JSONObject control){
+        stagedControl=control;capturedPages.clear();
+        new AlertDialog.Builder(this).setTitle("Rapport CT")
+                .setMessage("Photographier le rapport papier et convertir 1 ou 2 pages en PDF ?")
+                .setPositiveButton("Prendre une photo",(d,w)->takeControlPhoto())
+                .setNegativeButton("Sans document",(d,w)->queueStagedControl("")).show();
+    }
+
+    private void takeControlPhoto(){
+        try{
+            File folder=new File(getCacheDir(),"controle_photo");
+            if(!folder.exists()&&!folder.mkdirs())throw new Exception("Dossier photo inaccessible");
+            cameraFile=File.createTempFile("controle-",".jpg",folder);
+            Uri uri=FileProvider.getUriForFile(this,
+                    "fr.courtois.terrain.fileprovider",cameraFile);
+            picture.launch(uri);
+        }catch(Exception e){message("Appareil photo : "+e.getMessage());}
+    }
+
+    private void finishControlPdf(){
+        try{
+            File pdf=ControlPDF.build(this,capturedPages);
+            queueStagedControl(pdf.getAbsolutePath());
+            message("Rapport PDF conserve pour la synchronisation");
+        }catch(Exception e){message("PDF non cree : "+e.getMessage());}
+        finally{
+            for(File file:capturedPages)file.delete();
+            capturedPages.clear();
+        }
+    }
+
+    private void queueStagedControl(String filePath){
+        if(stagedControl==null)return;
+        db.enqueue("control.record",stagedControl,filePath);
+        stagedControl=null;SyncWorker.enqueue(this);
+        message("Controle en attente de synchronisation");
     }
     private void stock(JSONObject item,boolean receipt){
         List<JSONObject> warehouses=db.list("warehouses",100);
