@@ -252,6 +252,7 @@ public class MainActivity extends AppCompatActivity {
                             return;
                         }
                         db.clearCache();
+                        clearPrivateDocuments();
                         ApiClient.setBase(this,newBase);
                         getSharedPreferences("terrain",MODE_PRIVATE).edit().remove("last_sync").apply();
                         showHome();
@@ -279,6 +280,7 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("Deconnecter",(d,w)->background(()->{
                     try{ApiClient.logout(this);}catch(Exception ignored){}
                     SecureToken.clear(this);PermissionsStore.clear(this);db.clearCache();
+                    clearPrivateDocuments();
                 },this::showHome))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -434,6 +436,7 @@ public class MainActivity extends AppCompatActivity {
         if(meters!=null && meters.length()>0)
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
         tile(action,"✓","VGP / CT","Grille interne ou controle technique",()->control(eq),false);
+        tile(action,"▤","Documents","Notices et rapports de controle",()->equipmentDocuments(eq),false);
         sectionTitle("Historique des maintenances");
         for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){
             label("◷ EN ATTENTE • "+pending.optString("performed_on")+" • "+
@@ -451,6 +454,95 @@ public class MainActivity extends AppCompatActivity {
         button("Retour aux machines",()->catalog(true));
         button("Accueil",this::showHome);
     }
+    private File localDocument(JSONObject row){
+        File dir=new File(getFilesDir(),"documents");
+        if(!dir.exists()&&!dir.mkdirs())throw new IllegalStateException("Dossier documents indisponible");
+        // Identifiant stable strictement issu de l'API; jamais de chemin fourni par l'utilisateur.
+        String kind=row.optString("kind");
+        if(!kind.equals("attachment")&&!kind.equals("control"))
+            throw new IllegalArgumentException("Type de document inconnu");
+        int id=row.optInt("id");
+        if(id<=0)throw new IllegalArgumentException("Document incorrect");
+        return new File(dir,"courtois_"+kind+"_"+id);
+    }
+
+    private void openLocalDocument(JSONObject row){
+        try{
+            File file=localDocument(row);
+            if(!file.isFile())throw new Exception("Le document n'est pas encore telecharge.");
+            String name=row.optString("filename","").toLowerCase(java.util.Locale.ROOT);
+            String mime=name.endsWith(".pdf")?"application/pdf":
+                    name.endsWith(".jpg")||name.endsWith(".jpeg")?"image/jpeg":
+                    name.endsWith(".png")?"image/png":
+                    name.endsWith(".txt")?"text/plain":
+                    name.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+                    "application/octet-stream";
+            Uri uri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",file);
+            Intent intent=new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri,mime);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            intent.setClipData(android.content.ClipData.newUri(getContentResolver(),"Document Courtois",uri));
+            startActivity(Intent.createChooser(intent,"Ouvrir le document"));
+        }catch(android.content.ActivityNotFoundException e){
+            message("Aucune application installee pour ouvrir ce format.");
+        }catch(Exception e){message("Document : "+e.getMessage());}
+    }
+
+    private void documentAction(JSONObject row){
+        File file;
+        try{file=localDocument(row);}catch(Exception e){message(e.getMessage());return;}
+        if(file.isFile()){
+            new AlertDialog.Builder(this).setTitle(row.optString("title"))
+                .setItems(new String[]{"Consulter hors connexion","Re-telecharger la version serveur"},
+                    (d,i)->{if(i==0)openLocalDocument(row);else downloadDocument(row);})
+                .setNegativeButton("Annuler",null).show();
+        }else downloadDocument(row);
+    }
+
+    private void downloadDocument(JSONObject row){
+        background(()->{
+            File file=localDocument(row);
+            ApiClient.downloadDocument(this,row.getString("url"),file);
+        },()->{message("Document disponible hors connexion");openLocalDocument(row);});
+    }
+
+    private void equipmentDocuments(JSONObject equipment){
+        int equipmentId=equipment.optInt("id");
+        page("Documents • "+equipment.optString("code"));
+        label("Notices et rapports telecharges accessibles hors connexion.");
+        JSONObject stored=db.getEquipmentDocuments(equipmentId);
+        if(stored!=null)showEquipmentDocumentRows(stored,equipment);
+        else label("Aucun index local. Actualisez en ligne pour recuperer les documents.");
+        button("Actualiser la liste depuis le serveur",()->background(()->{
+            JSONObject response=ApiClient.getObject(this,
+                "/api/v1/mobile/equipements/"+equipmentId+"/documents/");
+            db.putEquipmentDocuments(equipmentId,response);
+        },()->equipmentDocuments(equipment)));
+        button("Retour a la machine",()->{selectedEquipment=equipment;equipmentPage();});
+    }
+
+    private void showEquipmentDocumentRows(JSONObject listing,JSONObject equipment){
+        JSONArray docs=listing.optJSONArray("results");
+        if(docs==null||docs.length()==0){
+            label("Aucune notice ou rapport associe a cet equipement.");return;
+        }
+        sectionTitle(docs.length()+" document(s)");
+        for(int i=0;i<docs.length();i++){
+            JSONObject row=docs.optJSONObject(i);
+            if(row==null)continue;
+            boolean saved;
+            try{saved=localDocument(row).isFile();}catch(Exception e){saved=false;}
+            String prefix=saved?"✓ Disponible hors connexion":"↓ A telecharger";
+            button(prefix+"  •  "+row.optString("title"),()->documentAction(row));
+        }
+    }
+
+    private void clearPrivateDocuments(){
+        File dir=new File(getFilesDir(),"documents");
+        File[] files=dir.listFiles();
+        if(files!=null)for(File file:files)if(file.isFile())file.delete();
+    }
+
     private void itemPage(){
         JSONObject item=selectedItem;
         page("Article "+item.optString("reference"));
