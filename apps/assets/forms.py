@@ -5,6 +5,7 @@ Les listes de choix (localisations, familles, utilisateurs...) sont construites
 dans __init__, au moment de la requête : c'est ce qui garantit qu'elles ne
 contiennent que les données de l'entreprise courante.
 """
+import json
 from django import forms
 from django.db.models import Q
 from django.utils import timezone
@@ -15,6 +16,7 @@ from apps.core.models import Attachment
 from apps.core.tenancy import get_current_tenant
 
 from .models import Equipment, EquipmentControl, EquipmentFamily, Location, Manufacturer, Meter
+from .vgp_checklists import CHOICES, TEMPLATES, validate_checklist
 from .selectors import descendant_location_ids, location_paths
 
 
@@ -104,14 +106,50 @@ class EquipmentForm(forms.ModelForm):
 
 
 class EquipmentControlForm(forms.ModelForm):
+    template_code = forms.ChoiceField(label=_("Modele de grille VGP"), choices=CHOICES, required=False)
+    checklist_data = forms.CharField(required=False, widget=forms.HiddenInput)
+
     class Meta:
         model = EquipmentControl
-        fields = ["kind", "performed_on", "next_due_on", "result", "inspector", "report_reference", "notes"]
+        fields = ["kind", "template_code", "performed_on", "next_due_on",
+                  "result", "inspector", "report_reference", "report_pdf", "notes"]
         widgets = {
             "performed_on": DateInput(),
             "next_due_on": DateInput(),
             "notes": forms.Textarea(attrs={"rows": 3}),
+            "report_pdf": forms.ClearableFileInput(attrs={"accept": "application/pdf"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and self.instance and self.instance.pk:
+            self.initial["checklist_data"] = json.dumps(self.instance.checklist, ensure_ascii=False)
+
+    def clean(self):
+        data = super().clean()
+        template = data.get("template_code") or ""
+        raw = data.get("checklist_data") or "{}"
+        try:
+            checklist = json.loads(raw)
+            validate_checklist(template, checklist)
+        except (ValueError, TypeError) as exc:
+            self.add_error("checklist_data", str(exc))
+            checklist = {}
+        if template and data.get("kind") == EquipmentControl.Kind.VGP:
+            expected = {key for key, _label in TEMPLATES[template]["items"]}
+            if set(checklist) != expected:
+                self.add_error("checklist_data", _("Tous les points du controle doivent recevoir un statut."))
+        data["_checklist"] = checklist
+        return data
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.checklist = self.cleaned_data.get("_checklist", {})
+        if commit:
+            obj.full_clean()
+            obj.save()
+            self.save_m2m()
+        return obj
 
 
 class MeterForm(forms.ModelForm):
