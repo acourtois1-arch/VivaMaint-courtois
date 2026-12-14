@@ -158,7 +158,7 @@ public final class LocalStore extends SQLiteOpenHelper {
     }
     public synchronized List<JSONObject> pending(){
         List<JSONObject> rows=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT uuid,kind,payload,last_error FROM pending ORDER BY rowid",null)){
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT uuid,kind,payload,last_error,attachment_path FROM pending ORDER BY rowid",null)){
             while(c.moveToNext()){
                 JSONObject x=new JSONObject();x.put("operation_id",c.getString(0));
                 x.put("kind",c.getString(1));x.put("payload",new JSONObject(c.getString(2)));
