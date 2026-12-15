@@ -1012,8 +1012,7 @@ public class MainActivity extends AppCompatActivity {
                 if (vgpPointComplete(answers.optJSONObject(point.optString("id")), dual)) filled++;
             }
         }
-        label(template.optString("title") + "
-" + filled + " / " + items.length() + " points renseignés");
+        label(template.optString("title") + "\n" + filled + " / " + items.length() + " points renseignés");
         android.widget.ProgressBar progress = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(items.length());
         progress.setProgress(filled);
