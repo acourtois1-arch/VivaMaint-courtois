@@ -4,7 +4,7 @@ title Courtois Terrain - Compilation APK Android
 cd /d "%~dp0"
 echo.
 echo ============================================================
-echo   COURTOIS TERRAIN - COMPILATION APK ANDROID (DEBUG)
+echo   COURTOIS TERRAIN - COMPILATION APK ANDROID
 echo ============================================================
 echo.
 
@@ -82,34 +82,34 @@ if not defined GRADLE_COMMAND (
 echo [OK] Commande Gradle : %GRADLE_COMMAND%
 
 echo.
-echo [1/2] Compilation de l'APK de test...
-call "%GRADLE_COMMAND%" --no-daemon --stacktrace assembleDebug
+echo [1/2] Compilation de l'APK installable...
+call "%GRADLE_COMMAND%" --no-daemon --stacktrace assembleRelease
 if errorlevel 1 (
   echo [ERREUR] Echec de la compilation Gradle.
   goto :failure
 )
 
-set "APK_SOURCE=%CD%\app\build\outputs\apk\debug\app-debug.apk"
+set "APK_SOURCE=%CD%\app\build\outputs\apk\release\app-release-unsigned.apk"
 if not exist "%APK_SOURCE%" (
   echo [ERREUR] Gradle a termine, mais aucun APK trouve :
   echo          "%APK_SOURCE%"
   goto :failure
 )
 
-echo [2/2] Copie dans le dossier APK...
+echo [2/2] Signature avec la cle Courtois...
 if not exist "APK" mkdir "APK"
 if errorlevel 1 goto :failure
-copy /Y "%APK_SOURCE%" "APK\Courtois-Terrain-debug.apk" >nul
+copy /Y "%APK_SOURCE%" "APK\Courtois-Terrain.apk" >nul
 if errorlevel 1 goto :failure
+call SIGNER_APK.cmd "APK\Courtois-Terrain.apk"
+if errorlevel 1 goto :failure
+del "APK\Courtois-Terrain.apk"
 
 echo.
 echo ============================================================
 echo   COMPILATION REUSSIE
 echo ============================================================
-echo APK : "%CD%\APK\Courtois-Terrain-debug.apk"
-echo.
-echo Cet APK est signe avec une cle de DEBUG, uniquement pour les essais.
-echo Une version de production devra utiliser une cle privee stable.
+echo APK : "%CD%\APK\Courtois-Terrain-signe.apk"
 echo.
 pause
 exit /b 0

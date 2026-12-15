@@ -1,5 +1,13 @@
 # Courtois GMAO / Courtois Terrain
 
+## Android 0.5.1 — PDF, scan et saisie des VGP
+
+- Les rapports CT/VGP sont conservés avec une extension `.pdf` et ouverts en tant que PDF. Les anciens fichiers du cache sont repris s’ils contiennent bien un PDF.
+- Scan du code-barres directement depuis la création ou la modification d’un article.
+- Saisie VGP par sections, avec progression, brouillon local, observations et conclusion en fin de parcours.
+- APK de distribution à signer avec une clé privée durable. APK de test installable en parallèle.
+- Compatible avec le serveur Courtois 0.5.0.
+
 ## 0.5.0 — Documents et échéances des contrôles
 
 - Les routes Documents sont reprises dans une version serveur identifiable. Le script de mise à jour vérifie leur présence dans le conteneur après reconstruction.

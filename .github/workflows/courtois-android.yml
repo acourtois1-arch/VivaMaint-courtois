@@ -29,14 +29,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Assemble debug APK
-        run: gradle -p android --no-daemon assembleDebug
+      - name: Test and assemble Android packages
+        run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease
       - name: Read APK version
         id: version
         run: sed -n "s/.*versionName '\([^']*\)'.*/name=\1/p" android/app/build.gradle >> "$GITHUB_OUTPUT"
-      - name: Upload APK for private installation testing
+      - name: Upload side-by-side test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Courtois-Terrain-v${{ steps.version.outputs.name }}-debug
+          name: Courtois-Terrain-v${{ steps.version.outputs.name }}-test
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload unsigned distribution APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Courtois-Terrain-v${{ steps.version.outputs.name }}-a-signer
+          path: |
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/SIGNER_APK.cmd
           if-no-files-found: error

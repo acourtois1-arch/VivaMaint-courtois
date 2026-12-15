@@ -162,6 +162,33 @@ public final class LocalStore extends SQLiteOpenHelper {
     public synchronized JSONObject getEquipmentDocuments(int equipmentId){
         return find("SELECT body FROM metadata WHERE name=?","documents_"+equipmentId);
     }
+    public synchronized JSONObject getVgpDraft(int equipmentId) {
+        return find("SELECT body FROM metadata WHERE name=?", "vgp_draft_" + equipmentId);
+    }
+
+    public synchronized void putVgpDraft(int equipmentId, JSONObject draft) {
+        ContentValues values = new ContentValues();
+        values.put("name", "vgp_draft_" + equipmentId);
+        values.put("body", draft.toString());
+        getWritableDatabase().insertWithOnConflict("metadata", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public synchronized void removeVgpDraft(int equipmentId) {
+        getWritableDatabase().delete("metadata", "name=?", new String[]{"vgp_draft_" + equipmentId});
+    }
+
+    public synchronized void enqueueVgp(int equipmentId, JSONObject payload) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            enqueue("control.record", payload);
+            removeVgpDraft(equipmentId);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     public synchronized JSONObject getTemplates() {
         return find("SELECT body FROM metadata WHERE name=?","vgp_templates");
     }

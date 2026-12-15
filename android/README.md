@@ -1,4 +1,29 @@
-# Courtois Terrain - Android 0.5.0
+# Courtois Terrain - Android 0.5.1
+
+## Installation et mises à jour
+
+L’APK de distribution garde l’identifiant `fr.courtois.terrain.beta`. Chaque mise à jour doit être
+signée avec la même clé et un numéro de version croissant pour conserver les réglages, le catalogue et les saisies.
+L’APK de test s’installe séparément sous `fr.courtois.terrain.beta.test`.
+
+Sous Windows, avec le JDK et Android SDK Build-Tools 35.0.0, créez la clé une seule fois
+avec `SIGNER_APK.cmd --creer-cle`. Elle est protégée par votre mot de passe et conservée dans
+`%LOCALAPPDATA%\CourtoisTerrain\signature`. Gardez une copie protégée de ce fichier.
+Pour signer un APK fourni par GitHub Actions, exécutez `SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk`.
+Pour compiler et signer depuis le code source, lancez `COMPILER_APK.cmd`. Utilisez cette même clé pour chaque mise à jour.
+
+Les anciens APK debug ont été signés avec des certificats distincts. Pour passer à l’APK de distribution,
+synchronisez les saisies en attente, vérifiez leur arrivée sur le serveur et assurez-vous de pouvoir
+vous reconnecter avant de désinstaller une ancienne application qui a le même identifiant.
+L’APK de test peut être installé à côté pour vérifier la VGP et les documents pendant cette transition.
+
+## VGP et articles
+
+- **Machines → fiche matériel → Réaliser une VGP** : choisissez une grille, renseignez les points par
+  section, puis ajoutez la conclusion. Le brouillon est enregistré sur le téléphone. La VGP finalisée
+  est mise en file d’attente et envoyée lors de la synchronisation.
+- **Articles → Créer un article → Scanner le code-barres** remplit le champ sans quitter la création.
+  Le code reste modifiable à la main.
 
 ## Documents de machines
 
@@ -44,8 +69,6 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 - L'interface ne chiffre pas la base SQLite locale; ne pas mettre d'informations sensibles sur un telephone non gere avant le durcissement.
 - Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations et du parcours photo Android.
 - Les trames VGP sont des aides de saisie par categorie inspirees de rapports fournis; la competence du verificateur, les essais et l'exhaustivite reglementaire sont a valider.
-- Le paquet produit par GitHub Actions est un **debug APK de test** et non un APK final de production signe par une cle privee durable.
-- La beta Android utilise l'identifiant `fr.courtois.terrain.beta` : installation a cote de v0.2, cache et authentification independants. Elle ne modifie pas les donnees locales de la v0.2.
 
 ## Compilation sous Windows (double-clic)
 
@@ -68,7 +91,6 @@ En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du 
 
 ## Compilation
 
-GitHub Actions : `Courtois Terrain APK` -> artifact `Courtois-Terrain-v0.5.0-debug`.
 
 En local (SDK Android 35, JDK 17, Gradle 8.9) :
 

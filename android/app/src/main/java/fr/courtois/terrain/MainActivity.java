@@ -5,14 +5,11 @@ import android.app.DatePickerDialog;
 import java.util.Calendar;
 import java.util.function.Consumer;
 import android.net.Uri;
-import android.widget.Spinner;
-import android.widget.ArrayAdapter;
 import android.content.res.ColorStateList;
 import androidx.core.content.FileProvider;
 import androidx.activity.result.contract.ActivityResultContracts;
 import java.io.File;
 import java.util.Map;
-import java.util.Iterator;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -52,6 +49,14 @@ public class MainActivity extends AppCompatActivity {
     private JSONObject selectedEquipment,selectedItem;
     private JSONObject stagedControl;
     private File cameraFile;
+    private JSONObject editedArticle;
+    private EditText[] activeArticleFields;
+    private final ActivityResultLauncher<ScanOptions> articleBarcodeScanner = registerForActivityResult(
+            new ScanContract(), result -> {
+                if (activeArticleFields != null && result.getContents() != null) {
+                    activeArticleFields[7].setText(result.getContents().trim());
+                }
+            });
     private final ArrayList<File> capturedPages=new ArrayList<>();
     private final ActivityResultLauncher<ScanOptions> scanner=registerForActivityResult(
             new ScanContract(), result -> {
@@ -82,6 +87,24 @@ public class MainActivity extends AppCompatActivity {
         db=new LocalStore(this);
         showHome();
         if(!SecureToken.read(this).isEmpty())SyncWorker.schedule(this);
+        if (b != null && b.containsKey("articleFields")) {
+            try {
+                String original = b.getString("editedArticle");
+                articleEditor(original == null ? null : new JSONObject(original), b.getStringArray("articleFields"));
+            } catch (org.json.JSONException e) {
+                message("Le formulaire article n’a pas pu être restauré.");
+            }
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        if (activeArticleFields != null) {
+            String[] values = new String[activeArticleFields.length];
+            for (int i = 0; i < values.length; i++) values[i] = activeArticleFields[i].getText().toString();
+            state.putStringArray("articleFields", values);
+            if (editedArticle != null) state.putString("editedArticle", editedArticle.toString());
+        }
+        super.onSaveInstanceState(state);
     }
 
     private void page(String title){
@@ -435,7 +458,8 @@ public class MainActivity extends AppCompatActivity {
         tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
         if(meters!=null && meters.length()>0)
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
-        tile(action,"✓","VGP / CT","Grille interne ou controle technique",()->control(eq),false);
+        tile(action,"✓","Réaliser une VGP","Grille et brouillon hors connexion",()->startVgp(eq),false);
+        tile(action,"▤","CT / Autres contrôles","Saisir un contrôle ou joindre son rapport",()->control(eq),false);
         tile(action,"▤","Documents","Notices et rapports de controle",()->equipmentDocuments(eq),false);
         sectionTitle("Historique des maintenances");
         for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){
@@ -454,29 +478,23 @@ public class MainActivity extends AppCompatActivity {
         button("Retour aux machines",()->catalog(true));
         button("Accueil",this::showHome);
     }
-    private File localDocument(JSONObject row){
-        File dir=new File(getFilesDir(),"documents");
-        if(!dir.exists()&&!dir.mkdirs())throw new IllegalStateException("Dossier documents indisponible");
-        // Identifiant stable strictement issu de l'API; jamais de chemin fourni par l'utilisateur.
-        String kind=row.optString("kind");
-        if(!kind.equals("attachment")&&!kind.equals("control"))
-            throw new IllegalArgumentException("Type de document inconnu");
-        int id=row.optInt("id");
-        if(id<=0)throw new IllegalArgumentException("Document incorrect");
-        return new File(dir,"courtois_"+kind+"_"+id);
+    private DocumentFile localDocument(JSONObject row) {
+        File dir = new File(getFilesDir(), "documents");
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
+            throw new IllegalStateException("Dossier documents indisponible");
+        }
+        return new DocumentFile(dir, row.optString("kind"), row.optInt("id"),
+                row.optString("filename"));
     }
 
-    private void openLocalDocument(JSONObject row){
-        try{
-            File file=localDocument(row);
-            if(!file.isFile())throw new Exception("Le document n'est pas encore telecharge.");
-            String name=row.optString("filename","").toLowerCase(java.util.Locale.ROOT);
-            String mime=name.endsWith(".pdf")?"application/pdf":
-                    name.endsWith(".jpg")||name.endsWith(".jpeg")?"image/jpeg":
-                    name.endsWith(".png")?"image/png":
-                    name.endsWith(".txt")?"text/plain":
-                    name.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":
-                    "application/octet-stream";
+    private void openLocalDocument(JSONObject row) {
+        try {
+            DocumentFile document = localDocument(row);
+            document.prepareForOpening();
+            File file = document.file;
+            String mime = document.isPdf() ? "application/pdf"
+                    : android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(document.extension);
+            if (mime == null) mime = "application/octet-stream";
             Uri uri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",file);
             Intent intent=new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri,mime);
@@ -489,9 +507,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void documentAction(JSONObject row){
-        File file;
-        try{file=localDocument(row);}catch(Exception e){message(e.getMessage());return;}
-        if(file.isFile()){
+        DocumentFile document;
+        try{document=localDocument(row);}catch(Exception e){message(e.getMessage());return;}
+        if(document.isCached()){
             new AlertDialog.Builder(this).setTitle(row.optString("title"))
                 .setItems(new String[]{"Consulter hors connexion","Re-telecharger la version serveur"},
                     (d,i)->{if(i==0)openLocalDocument(row);else downloadDocument(row);})
@@ -501,8 +519,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void downloadDocument(JSONObject row){
         background(()->{
-            File file=localDocument(row);
-            ApiClient.downloadDocument(this,row.getString("url"),file);
+            DocumentFile document=localDocument(row);
+            ApiClient.downloadDocument(this,row.getString("url"),document.file,document.isPdf());
         },()->{message("Document disponible hors connexion");openLocalDocument(row);});
     }
 
@@ -538,7 +556,7 @@ public class MainActivity extends AppCompatActivity {
             JSONObject row=docs.optJSONObject(i);
             if(row==null)continue;
             boolean saved;
-            try{saved=localDocument(row).isFile();}catch(Exception e){saved=false;}
+            try{saved=localDocument(row).isCached();}catch(Exception e){saved=false;}
             String prefix=saved?"✓ Disponible hors connexion":"↓ A telecharger";
             button(prefix+"  •  "+row.optString("title"),()->documentAction(row));
         }
@@ -746,7 +764,11 @@ public class MainActivity extends AppCompatActivity {
             .setNegativeButton("Annuler",null).show();
     }
 
-    private void articleEditor(JSONObject original){
+    private void articleEditor(JSONObject original) {
+        articleEditor(original, null);
+    }
+
+    private void articleEditor(JSONObject original, String[] restored){
         boolean editing=original!=null;
         String[] fields={"Reference","Designation","Marque","Unite : u / jeu / paire / boite / m / kg / l",
                          "Prix unitaire","Stock minimum","Stock maximum (facultatif)",
@@ -754,8 +776,25 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout layout=new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(8),dp(18),dp(8));
         EditText[] entries=new EditText[fields.length];
-        for(int i=0;i<fields.length;i++)entries[i]=field(layout,fields[i],false);
-        if(editing){
+        for (int i = 0; i < fields.length; i++) {
+            entries[i] = field(layout, fields[i], false);
+            if (i == 7) {
+                Button scanBarcode = new Button(this);
+                scanBarcode.setText("Scanner le code-barres");
+                scanBarcode.setAllCaps(false);
+                scanBarcode.setOnClickListener(v -> {
+                    ScanOptions options = new ScanOptions();
+                    options.setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES);
+                    options.setPrompt("Cadrez le code-barres de l’article");
+                    options.setBeepEnabled(false);
+                    articleBarcodeScanner.launch(options);
+                });
+                layout.addView(scanBarcode);
+            }
+        }
+        if (restored != null && restored.length == entries.length) {
+            for (int i = 0; i < entries.length; i++) entries[i].setText(restored[i]);
+        } else if(editing){
             JSONArray barcodes=original.optJSONArray("barcodes");
             String barcode=barcodes!=null && barcodes.length()>0?
                     barcodes.optJSONObject(0).optString("value"):"";
@@ -794,6 +833,12 @@ public class MainActivity extends AppCompatActivity {
                     editor.dismiss();showHome();
                 }catch(Exception e){message("Fiche article : "+e.getMessage());}
             }));
+        activeArticleFields = entries;
+        editedArticle = original;
+        editor.setOnDismissListener(dialog -> {
+            activeArticleFields = null;
+            editedArticle = null;
+        });
         editor.show();
     }
 
@@ -837,9 +882,9 @@ public class MainActivity extends AppCompatActivity {
                 }).show();
     }
     private void control(JSONObject eq){
-        String[] kinds={"CT - Controle technique","VGP - Verification generale periodique","Autre controle"};
-        new AlertDialog.Builder(this).setTitle("Type de controle").setItems(kinds,(dialog,which)->{
-            String kind=which==0?"ct":which==1?"vgp":"other";
+        String[] kinds={"CT - Contrôle technique","Autre contrôle"};
+        new AlertDialog.Builder(this).setTitle("Type de contrôle").setItems(kinds,(dialog,which)->{
+            String kind=which==0?"ct":"other";
             form("Controle "+kinds[which],
                  new String[]{"Date (AAAA-MM-JJ)","Periodicite en mois (3 / 6 / 12 / 24)",
                               "Prochaine echeance manuelle (facultatif)","Resultat du controle",
@@ -869,119 +914,242 @@ public class MainActivity extends AppCompatActivity {
                 }else if(values[1].isEmpty() || values[1].equals("Manuelle")){
                     throw new Exception("Indiquez une date d'echeance manuelle ou choisissez 3, 6, 12 ou 24 mois");
                 }
-                if(kind.equals("vgp"))chooseVgpTemplate(x);
-                else if(kind.equals("ct"))askControlPhoto(x);
+                if(kind.equals("ct"))askControlPhoto(x);
                 else {db.enqueue("control.record",x);SyncWorker.enqueue(this);
                       message("Controle en attente de synchronisation");}
             });
         }).show();
     }
 
-    private void chooseVgpTemplate(JSONObject control){
-        JSONObject templates=db.getTemplates();
-        if(templates==null || templates.length()==0){
-            message("Grilles VGP non telechargees : connectez-vous et synchronisez d'abord.");
+    private static final String[] VGP_STATES = {"S", "NS", "SO", "NV", "NA"};
+    private static final String[] VGP_LABELS = {
+        "Satisfaisant (S)", "Non satisfaisant (NS)", "Sans objet (SO)",
+        "Non vérifié (NV)", "Non applicable (NA)",
+    };
+
+    private void startVgp(JSONObject equipment) {
+        JSONObject templates = db.getTemplates();
+        if (templates == null || templates.length() == 0) {
+            message("Grilles VGP non téléchargées. Synchronisez le catalogue pour les obtenir.");
             return;
         }
-        ArrayList<String> codes=new ArrayList<>();
-        ArrayList<String> names=new ArrayList<>();
-        Iterator<String> keys=templates.keys();
-        while(keys.hasNext()){
-            String code=keys.next();JSONObject data=templates.optJSONObject(code);
-            if(data!=null){codes.add(code);names.add(data.optString("title"));}
+        int equipmentId = equipment.optInt("id");
+        JSONObject draft = db.getVgpDraft(equipmentId);
+        if (draft != null) {
+            String code = draft.optString("template_code");
+            JSONObject template = templates.optJSONObject(code);
+            if (template != null) {
+                editVgpChecklist(equipment, template, draft, draft.optInt("section"));
+                return;
+            }
         }
-        new AlertDialog.Builder(this).setTitle("Choisir la grille VGP")
-                .setItems(names.toArray(new String[0]),(d,index)->
-                        editVgpChecklist(control,codes.get(index),templates.optJSONObject(codes.get(index))))
-                .setNegativeButton("Annuler",null).show();
+        page("Choisir une grille VGP");
+        label(labelOf(equipment, true));
+        GridLayout choices = grid();
+        ArrayList<String> codes = new ArrayList<>();
+        templates.keys().forEachRemaining(codes::add);
+        codes.sort(java.util.Comparator.comparing(code -> templates.optJSONObject(code).optString("title")));
+        for (String code : codes) {
+            JSONObject template = templates.optJSONObject(code);
+            JSONArray items = template.optJSONArray("items");
+            if (items == null || items.length() == 0) continue;
+            tile(choices, "✓", template.optString("title"), items.length() + " points de contrôle", () -> {
+                JSONObject newDraft = new JSONObject();
+                setVgpValue(newDraft, "template_code", code);
+                setVgpValue(newDraft, "checklist", new JSONObject());
+                editVgpChecklist(equipment, template, newDraft, 0);
+            }, false);
+        }
+        button("Retour au matériel", () -> showVgpEquipment(equipment));
     }
 
-    private void editVgpChecklist(JSONObject control,String code,JSONObject template){
-        JSONArray items=template.optJSONArray("items");
-        if(items==null)return;
-        final boolean dual=template.optBoolean("dual_state",false);
-        final String[] states={"— Choisir —","S","NS","SO","NV","NA"};
-        ScrollView scroll=new ScrollView(this);
-        LinearLayout layout=new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(18),dp(10),dp(18),dp(10));
-        scroll.addView(layout);
-        TextView summary=new TextView(this);
-        summary.setText(dual?"Etat / presence et essai a renseigner pour chaque element. "+
-                       "NS et NV necessitent une conclusion prudente.":
-                       "Selectionnez un resultat pour chaque element.");
-        layout.addView(summary);
-        ArrayList<Spinner> conservation=new ArrayList<>();
-        ArrayList<Spinner> essais=new ArrayList<>();
-        ArrayList<EditText> notes=new ArrayList<>();
-        String lastGroup="";
-        for(int i=0;i<items.length();i++){
-            JSONArray row=items.optJSONArray(i);
-            if(row==null)continue;
-            String group=row.optString(2,"");
-            if(!group.isEmpty()&&!group.equals(lastGroup)){
-                TextView section=new TextView(this);
-                section.setText(group);section.setTextSize(17);section.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-                section.setTextColor(Color.rgb(8,45,87));section.setPadding(0,dp(22),0,dp(8));
-                layout.addView(section);
-            }
-            lastGroup=group;
-            TextView title=new TextView(this);
-            title.setText(row.optString(1));title.setTextSize(15);
-            title.setPadding(0,dp(13),0,dp(4));layout.addView(title);
-            TextView stateLabel=new TextView(this);stateLabel.setText("Etat / presence");layout.addView(stateLabel);
-            Spinner first=new Spinner(this);
-            ArrayAdapter<String> adapter=new ArrayAdapter<>(this,
-                    android.R.layout.simple_spinner_dropdown_item,states);
-            first.setAdapter(adapter);layout.addView(first);conservation.add(first);
-            if(dual){
-                TextView testLabel=new TextView(this);testLabel.setText("Essai de fonctionnement");
-                layout.addView(testLabel);
-                Spinner test=new Spinner(this);test.setAdapter(adapter);
-                layout.addView(test);essais.add(test);
-            }
-            EditText note=new EditText(this);
-            note.setTextSize(13);note.setHint("Observation / anomalie / N°");
-            note.setSingleLine(false);note.setMinLines(1);layout.addView(note);notes.add(note);
+    private static void setVgpValue(JSONObject object, String key, Object value) {
+        try {
+            object.put(key, value);
+        } catch (org.json.JSONException e) {
+            throw new IllegalStateException(e);
         }
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(template.optString("title"))
-                .setView(scroll).setPositiveButton("Enregistrer la grille",null)
-                .setNegativeButton("Annuler",null).create();
-        dialog.setOnShowListener(unused->dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            .setOnClickListener(v->{
-                try{
-                    JSONObject result=new JSONObject();
-                    boolean incomplete=false;int count=0;
-                    for(int i=0;i<items.length();i++){
-                        JSONArray row=items.optJSONArray(i);if(row==null)continue;
-                        int selection=conservation.get(count).getSelectedItemPosition();
-                        if(selection==0)throw new Exception("Etat / presence non renseigne : "+row.optString(1));
-                        String state=states[selection];
-                        JSONObject entry=new JSONObject();entry.put("state",state);
-                        if(state.equals("NS")||state.equals("NV"))incomplete=true;
-                        if(dual){
-                            int testIndex=essais.get(count).getSelectedItemPosition();
-                            if(testIndex==0)throw new Exception("Essai non renseigne : "+row.optString(1));
-                            String testState=states[testIndex];entry.put("test_state",testState);
-                            if(testState.equals("NS")||testState.equals("NV"))incomplete=true;
+    }
+
+    private void showVgpEquipment(JSONObject equipment) {
+        selectedEquipment = equipment;
+        equipmentPage();
+    }
+
+    private void editVgpChecklist(JSONObject equipment, JSONObject template, JSONObject draft, int section) {
+        JSONArray items = template.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            message("Cette grille ne contient aucun point de contrôle.");
+            return;
+        }
+        JSONObject answers = draft.optJSONObject("checklist");
+        boolean dual = template.optBoolean("dual_state");
+        ArrayList<List<JSONObject>> sections = new ArrayList<>();
+        ArrayList<String> titles = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONArray row = items.optJSONArray(i);
+            String group = row.optString(2, "Points de contrôle");
+            if (sections.isEmpty() || !group.equals(titles.get(titles.size() - 1))
+                    || (group.equals("Points de contrôle") && sections.get(sections.size() - 1).size() == 5)) {
+                titles.add(group);
+                sections.add(new ArrayList<>());
+            }
+            String id = row.optString(0);
+            JSONObject point = new JSONObject();
+            setVgpValue(point, "id", id);
+            setVgpValue(point, "label", row.optString(1));
+            sections.get(sections.size() - 1).add(point);
+        }
+
+        int index = Math.max(0, Math.min(section, sections.size() - 1));
+        int equipmentId = equipment.optInt("id");
+        setVgpValue(draft, "section", index);
+        db.putVgpDraft(equipmentId, draft);
+        page("VGP · " + equipment.optString("code"));
+        int filled = 0;
+        for (List<JSONObject> group : sections) {
+            for (JSONObject point : group) {
+                if (vgpPointComplete(answers.optJSONObject(point.optString("id")), dual)) filled++;
+            }
+        }
+        label(template.optString("title") + "
+" + filled + " / " + items.length() + " points renseignés");
+        android.widget.ProgressBar progress = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(items.length());
+        progress.setProgress(filled);
+        progress.setContentDescription(filled + " points renseignés sur " + items.length());
+        body.addView(progress, new LinearLayout.LayoutParams(-1, dp(18)));
+        sectionTitle("Section " + (index + 1) + " / " + sections.size() + " · " + titles.get(index));
+        final ScrollView scroll = (ScrollView) body.getParent();
+        Runnable refresh = () -> {
+            int scrollY = scroll.getScrollY();
+            editVgpChecklist(equipment, template, draft, index);
+            ScrollView current = (ScrollView) body.getParent();
+            current.post(() -> current.scrollTo(0, scrollY));
+        };
+
+        for (JSONObject point : sections.get(index)) {
+            String id = point.optString("id");
+            JSONObject entry = answers.optJSONObject(id);
+            if (entry == null) {
+                entry = new JSONObject();
+                setVgpValue(answers, id, entry);
+            }
+            JSONObject answer = entry;
+            sectionTitle(point.optString("label"));
+            vgpStateButton(dual ? "État / présence" : "Résultat", "state", answer, refresh);
+            if (dual) vgpStateButton("Essai de fonctionnement", "test_state", answer, refresh);
+            String note = answer.optString("note");
+            String noteLabel = dual && vgpHasAnomaly(answer) ? "Observation obligatoire" : "Ajouter une observation";
+            button(note.isEmpty() ? noteLabel : "Observation · " + note, () -> {
+                EditText observation = new EditText(this);
+                observation.setHint("Observation sur ce point");
+                observation.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
+                observation.setText(note);
+                new AlertDialog.Builder(this).setTitle(point.optString("label")).setView(observation)
+                    .setPositiveButton("Enregistrer", (dialog, which) -> {
+                        setVgpValue(answer, "note", observation.getText().toString().trim());
+                        refresh.run();
+                    }).setNegativeButton("Annuler", null).show();
+            });
+        }
+        if (index > 0) button("Section précédente", () -> editVgpChecklist(equipment, template, draft, index - 1));
+        if (index + 1 < sections.size()) {
+            button("Section suivante", () -> editVgpChecklist(equipment, template, draft, index + 1));
+        }
+        if (filled == items.length()) {
+            button("Rédiger la conclusion", () -> concludeVgp(equipment, draft, items));
+        } else if (index == sections.size() - 1) {
+            button("Revenir au premier point à compléter", () -> {
+                for (int i = 0; i < sections.size(); i++) {
+                    for (JSONObject point : sections.get(i)) {
+                        if (!vgpPointComplete(answers.optJSONObject(point.optString("id")), dual)) {
+                            editVgpChecklist(equipment, template, draft, i);
+                            return;
                         }
-                        String observation=notes.get(count).getText().toString().trim();
-                        if(dual && (state.equals("NS")||state.equals("NV")||
-                                "NS".equals(entry.optString("test_state"))||
-                                "NV".equals(entry.optString("test_state"))) && observation.isEmpty())
-                            throw new Exception("Observation obligatoire : "+row.optString(1));
-                        entry.put("note",observation);
-                        result.put(row.getString(0),entry);
-                        count++;
                     }
-                    if(incomplete && "pass".equals(control.optString("result")))
-                        throw new Exception("Controle avec NS ou NV : selectionnez Observations ou Non conforme.");
-                    control.put("template_code",code);control.put("checklist",result);
-                    db.enqueue("control.record",control);SyncWorker.enqueue(this);
-                    dialog.dismiss();showHome();
-                    message("Grille VGP enregistree hors ligne pour synchronisation.");
-                }catch(Exception e){message("Grille : "+e.getMessage());}
-            }));
-        dialog.show();
+                }
+            });
+        }
+        button("Quitter et conserver le brouillon", () -> showVgpEquipment(equipment));
+        button("Abandonner ce brouillon", () -> new AlertDialog.Builder(this)
+                .setTitle("Abandonner la VGP en cours ?")
+                .setMessage("Les réponses de ce brouillon seront effacées.")
+                .setPositiveButton("Abandonner", (dialog, which) -> {
+                    db.removeVgpDraft(equipmentId);
+                    showVgpEquipment(equipment);
+                }).setNegativeButton("Reprendre", null).show());
+    }
+
+    private void vgpStateButton(String label, String key, JSONObject answer, Runnable refresh) {
+        int selected = java.util.Arrays.asList(VGP_STATES).indexOf(answer.optString(key));
+        button(label + " · " + (selected < 0 ? "À renseigner" : VGP_LABELS[selected]),
+                () -> new AlertDialog.Builder(this).setTitle(label)
+                    .setSingleChoiceItems(VGP_LABELS, selected, (dialog, which) -> {
+                        setVgpValue(answer, key, VGP_STATES[which]);
+                        dialog.dismiss();
+                        refresh.run();
+                    }).setNegativeButton("Annuler", null).show());
+    }
+
+    private static boolean vgpHasAnomaly(JSONObject answer) {
+        return "NS".equals(answer.optString("state")) || "NV".equals(answer.optString("state"))
+                || "NS".equals(answer.optString("test_state")) || "NV".equals(answer.optString("test_state"));
+    }
+
+    private static boolean vgpPointComplete(JSONObject answer, boolean dual) {
+        if (answer == null || !java.util.Arrays.asList(VGP_STATES).contains(answer.optString("state"))) return false;
+        return !dual || (java.util.Arrays.asList(VGP_STATES).contains(answer.optString("test_state"))
+                && (!vgpHasAnomaly(answer) || !answer.optString("note").isEmpty()));
+    }
+
+    private void concludeVgp(JSONObject equipment, JSONObject draft, JSONArray items) {
+        form("Conclusion de la VGP", new String[]{"Date du controle", "Periodicite",
+                "Prochaine echeance manuelle (facultatif)", "Resultat du controle",
+                "Organisme / vérificateur", "Référence du rapport", "Observations générales"}, null, values -> {
+            JSONObject answers = draft.getJSONObject("checklist");
+            JSONObject checklist = new JSONObject();
+            boolean anomaly = false;
+            for (int i = 0; i < items.length(); i++) {
+                String id = items.getJSONArray(i).getString(0);
+                JSONObject answer = answers.getJSONObject(id);
+                checklist.put(id, answer);
+                anomaly |= vgpHasAnomaly(answer);
+            }
+            String result;
+            switch(values[3]) {
+                case "Conforme":
+                    if (anomaly) throw new Exception("Un point est non satisfaisant ou non vérifié. Choisissez une conclusion adaptée.");
+                    result = "pass";
+                    break;
+                case "Avec observations": result = "observations"; break;
+                case "Non conforme": result = "fail"; break;
+                default: throw new Exception("Choisissez une conclusion.");
+            }
+
+            JSONObject control = new JSONObject();
+            control.put("equipment_id", equipment.getInt("id"));
+            control.put("kind", "vgp");
+            control.put("template_code", draft.getString("template_code"));
+            control.put("checklist", checklist);
+            java.time.LocalDate performed = java.time.LocalDate.parse(values[0]);
+            control.put("performed_on", performed.toString());
+            control.put("result", result);
+            control.put("inspector", values[4]);
+            control.put("report_reference", values[5]);
+            control.put("notes", values[6]);
+            if (values[1].matches("(3|6|12|24) mois")) {
+                int months = Integer.parseInt(values[1].split(" ")[0]);
+                control.put("interval_months", months);
+                control.put("next_due_on", performed.plusMonths(months).toString());
+            } else {
+                if (values[2].isEmpty()) throw new Exception("Choisissez une périodicité ou indiquez une échéance.");
+                control.put("next_due_on", java.time.LocalDate.parse(values[2]).toString());
+            }
+            db.enqueueVgp(equipment.getInt("id"), control);
+            SyncWorker.enqueue(this);
+            message("VGP enregistrée sur ce téléphone. Elle sera synchronisée avec le serveur.");
+        });
     }
 
     private void askControlPhoto(JSONObject control){

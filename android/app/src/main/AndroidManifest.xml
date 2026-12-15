@@ -7,7 +7,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Courtois Terrain Bêta"
+        android:label="${courtoisAppName}"
         android:icon="@drawable/courtois_icon"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"

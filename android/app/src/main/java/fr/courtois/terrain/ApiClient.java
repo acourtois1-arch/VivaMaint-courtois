@@ -136,7 +136,7 @@ public final class ApiClient {
     }
 
     /** Telechargement authentifie, contenu prive et borne a 20 Mio. */
-    public static void downloadDocument(Context context,String path,File destination)throws Exception{
+    public static void downloadDocument(Context context,String path,File destination,boolean expectPdf)throws Exception{
         if(path==null||!path.matches("^/api/v1/mobile/(documents/[0-9]+/fichier/|controles/[0-9]+/rapport/)$"))
             throw new IllegalArgumentException("Document non autorise");
         URL url=new URL(getBase(context)+path);
@@ -165,8 +165,11 @@ public final class ApiClient {
                 }
             }
             if(total==0)throw new IllegalStateException("Fichier vide");
-            if(destination.exists()&&!destination.delete())throw new java.io.IOException("Ancien cache non supprimable");
-            if(!tmp.renameTo(destination))throw new java.io.IOException("Enregistrement du document impossible");
+            if (expectPdf && !DocumentFile.hasPdfHeader(tmp)) {
+                throw new java.io.IOException("La réponse du serveur ne contient pas un PDF valide.");
+            }
+            java.nio.file.Files.move(tmp.toPath(), destination.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }finally{
             conn.disconnect();
             if(tmp.exists())tmp.delete();
