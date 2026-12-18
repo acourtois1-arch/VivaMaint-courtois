@@ -22,10 +22,6 @@ android {
         debug {
             // L'APK de test cohabite avec l'application terrain.
             applicationIdSuffix '.test'
-            manifestPlaceholders = [courtoisAppName: 'Courtois Terrain Test']
-        }
-        release {
-            manifestPlaceholders = [courtoisAppName: 'Courtois Terrain']
         }
     }
 

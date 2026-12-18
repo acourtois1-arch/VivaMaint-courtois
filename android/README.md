@@ -4,7 +4,6 @@
 
 L’APK de distribution garde l’identifiant `fr.courtois.terrain.beta`. Chaque mise à jour doit être
 signée avec la même clé et un numéro de version croissant pour conserver les réglages, le catalogue et les saisies.
-L’APK de test s’installe séparément sous `fr.courtois.terrain.beta.test`.
 
 Sous Windows, avec le JDK et Android SDK Build-Tools 35.0.0, créez la clé une seule fois
 avec `SIGNER_APK.cmd --creer-cle`. Elle est protégée par votre mot de passe et conservée dans
@@ -15,7 +14,6 @@ Pour compiler et signer depuis le code source, lancez `COMPILER_APK.cmd`. Utilis
 Les anciens APK debug ont été signés avec des certificats distincts. Pour passer à l’APK de distribution,
 synchronisez les saisies en attente, vérifiez leur arrivée sur le serveur et assurez-vous de pouvoir
 vous reconnecter avant de désinstaller une ancienne application qui a le même identifiant.
-L’APK de test peut être installé à côté pour vérifier la VGP et les documents pendant cette transition.
 
 ## Scanner en mode portrait
 
@@ -83,26 +81,15 @@ Prerequis :
 - **Android SDK Platform 36**, installe via Android Studio ; definir `ANDROID_HOME` si le SDK n'est pas a l'emplacement Windows standard.
 - **Gradle 8.11.1** accessible depuis `PATH` (`gradle.bat`), ou le wrapper Gradle si vous l'avez ajoute.
 
-Le script verifie Java 17 et la plateforme Android 35, lance `assembleDebug` et copie le fichier dans :
+Le script compile l’APK de production et le signe avec la clé Courtois. Il le place dans `android/APK/Courtois-Terrain-signe.apk`.
 
-```text
-android\\APK\\Courtois-Terrain-debug.apk
-```
-
-En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du serveur Docker n'est necessaire pour compiler.
-
-**Attention :** il s'agit d'une version de developpement signee avec une cle de debug, pas d'un APK de production ; les APK signes avec une autre cle peuvent necessiter une desinstallation avant mise a jour.
-
-## Compilation
-
-
-En local (SDK Android 35, JDK 17, Gradle 8.11.1) :
+En ligne de commande, avec Android SDK Platform 36, JDK 17 et Gradle 8.11.1 :
 
 ```bash
-gradle -p android assembleDebug
+gradle -p android assembleRelease
 ```
 
-Le fichier attendu est `android/app/build/outputs/apk/debug/app-debug.apk`.
+Le fichier à signer est `android/app/build/outputs/apk/release/app-release-unsigned.apk`.
 
 ## Deploiement serveur (staging uniquement)
 
