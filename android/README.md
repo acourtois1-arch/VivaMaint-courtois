@@ -5,10 +5,10 @@
 L’APK de distribution garde l’identifiant `fr.courtois.terrain.beta`. Chaque mise à jour doit être
 signée avec la même clé et un numéro de version croissant pour conserver les réglages, le catalogue et les saisies.
 
-Sous Windows, avec le JDK et Android SDK Build-Tools 35.0.0, créez la clé une seule fois
+Sous Windows, avec un JDK compatible (Java 17 recommandé), créez la clé une seule fois
 avec `SIGNER_APK.cmd --creer-cle`. Elle est protégée par votre mot de passe et conservée dans
 `%LOCALAPPDATA%\CourtoisTerrain\signature`. Gardez une copie protégée de ce fichier.
-Pour signer un APK fourni par GitHub Actions, exécutez `SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk`.
+Avec Android SDK Build-Tools 35.0.0 installé, pour signer un APK fourni par GitHub Actions, exécutez `SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk`.
 Pour compiler et signer depuis le code source, lancez `COMPILER_APK.cmd`. Utilisez cette même clé pour chaque mise à jour.
 
 Les anciens APK debug ont été signés avec des certificats distincts. Pour passer à l’APK de distribution,

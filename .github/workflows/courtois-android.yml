@@ -78,4 +78,19 @@ jobs:
           if ($output -notmatch '\[OK\] Java 17' -or $output -notmatch 'COURTOIS_GRADLE_REACHED') {
             throw 'The Windows compiler did not recognize the JDK or reach Gradle.'
           }
+          $env:COURTOIS_TEST_KEY_PASSWORD = [guid]::NewGuid().ToString()
+          Set-Content -Path courtois-ci-password.txt -Value @($env:COURTOIS_TEST_KEY_PASSWORD, $env:COURTOIS_TEST_KEY_PASSWORD)
+          try {
+            cmd.exe /d /c 'call SIGNER_APK.cmd --creer-cle < courtois-ci-password.txt'
+            if ($LASTEXITCODE -ne 0) { throw 'Key creation did not work.' }
+            $keystore = Join-Path $env:LOCALAPPDATA 'CourtoisTerrain\signature\courtois-terrain.p12'
+            & "$javaPath\bin\keytool.exe" -list -keystore $keystore -alias courtois-terrain -storepass:env COURTOIS_TEST_KEY_PASSWORD
+            if ($LASTEXITCODE -ne 0) { throw 'The generated keystore could not be opened.' }
+            cmd.exe /d /c 'call SIGNER_APK.cmd --creer-cle < NUL'
+            if ($LASTEXITCODE -ne 0) { throw 'The existing key was not reused.' }
+          }
+          finally {
+            Remove-Item courtois-ci-password.txt -ErrorAction SilentlyContinue
+            Remove-Item Env:\COURTOIS_TEST_KEY_PASSWORD -ErrorAction SilentlyContinue
+          }
           exit 0
