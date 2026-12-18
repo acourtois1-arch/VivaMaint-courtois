@@ -259,7 +259,7 @@ public class MainActivity extends AppCompatActivity {
         url.setSingleLine(true);
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         url.setText(ApiClient.getBase(this));
-        new AlertDialog.Builder(this).setTitle("Serveur Courtois GMAO HTTPS")
+        new AlertDialog.Builder(this).setTitle("Serveur Courtois Terrain (HTTPS)")
                 .setMessage("Adresse du serveur, par exemple https://gmao.exemple.fr ou https://serveur.exemple.fr:8443. Le certificat HTTPS doit etre valide.")
                 .setView(url)
                 .setPositiveButton("Enregistrer",(d,w)->{
@@ -287,7 +287,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void login(){
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(22,0,22,0);
-        EditText username=field(form,"Identifiant VivaMaint",false);
+        EditText username=field(form,"Identifiant Courtois Terrain",false);
         EditText password=field(form,"Mot de passe",true);
         new AlertDialog.Builder(this).setTitle("Connexion Courtois Terrain").setView(form)
                 .setPositiveButton("Connexion",(d,w)->background(()->{
@@ -1242,7 +1242,7 @@ public class MainActivity extends AppCompatActivity {
     private void queue(){
         page("Operations en attente");
         List<JSONObject> rows=db.pending();
-        label(rows.size()+" commande(s) non confirmees par VivaMaint.");
+        label(rows.size()+" opération(s) en attente de confirmation du serveur.");
         for(JSONObject x:rows){
             label(x.optString("kind")+" - "+x.optString("operation_id"));
             if(!x.optString("last_error").isEmpty())label("Erreur : "+x.optString("last_error"));

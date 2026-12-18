@@ -7,6 +7,6 @@ public final class PortraitCaptureActivity extends CaptureActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        SystemInsets.apply(findViewById(com.journeyapps.barcodescanner.R.id.zxing_barcode_scanner));
+        SystemInsets.apply(findViewById(android.R.id.content));
     }
 }
