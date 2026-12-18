@@ -6206,8 +6206,8 @@ msgid "Se connecter"
 msgstr "Log in"
 
 #: templates/accounts/login.html:18
-msgid "Mot de passe oublié ? Contactez l'administrateur VivaMaint de votre entreprise."
-msgstr "Forgotten password? Contact your company's VivaMaint administrator."
+msgid "Mot de passe oublié ? Contactez l'administrateur de votre entreprise."
+msgstr "Forgot your password? Contact your company administrator."
 
 #: templates/accounts/login.html:19
 msgid "logiciel libre (AGPL-3.0)"
@@ -7765,8 +7765,8 @@ msgid "Vous avez masqué tous les blocs."
 msgstr "You have hidden all the blocks."
 
 #: templates/dashboard/home.html:20
-msgid "Bienvenue dans VivaMaint. Votre rôle ne donne pas encore accès à des modules ; contactez l'administrateur."
-msgstr "Welcome to VivaMaint. Your role does not yet give access to any modules; contact the administrator."
+msgid "Votre rôle ne donne pas encore accès à des modules. Contactez l’administrateur."
+msgstr "Your role does not yet have access to any modules. Contact your administrator."
 
 #: templates/dashboard/home.html:6
 #, python-format
@@ -7780,8 +7780,8 @@ msgid "Accès refusé"
 msgstr "Access denied"
 
 #: templates/errors/403.html:6
-msgid "Votre rôle ne donne pas accès à cette page. Si vous en avez besoin, adressez-vous à l'administrateur d'VivaMaint de votre entreprise."
-msgstr "Your role does not give access to this page. If you need it, contact your company's VivaMaint administrator."
+msgid "Votre rôle ne donne pas accès à cette page. Contactez l’administrateur de votre entreprise."
+msgstr "Your role does not have access to this page. Contact your company administrator."
 
 #: templates/errors/403.html:7
 #: templates/errors/404.html:7
@@ -8842,8 +8842,8 @@ msgid "Définitions des indicateurs"
 msgstr "KPI definitions"
 
 #: templates/kpi/definitions.html:5
-msgid "Formules et périodes de calcul utilisées par VivaMaint. La période est celle choisie sur la page des indicateurs ; les graphiques couvrent les 12 derniers mois civils."
-msgstr "Formulas and calculation periods used by VivaMaint. The period is the one chosen on the KPI page; the charts cover the last 12 calendar months."
+msgid "Formules et périodes de calcul des indicateurs. La période est celle choisie sur la page des indicateurs ; les graphiques couvrent les 12 derniers mois civils."
+msgstr "Indicator formulas and calculation periods. The period is the one selected on the indicators page. Charts cover the last 12 calendar months."
 
 #: templates/kpi/indicators.html:18
 msgid "Type (coûts)"

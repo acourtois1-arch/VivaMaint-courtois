@@ -25,12 +25,12 @@ jobs:
           unzip -q /tmp/android-tools.zip -d /tmp/android-tools
           mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
       - name: Test and assemble Android packages
-        run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease
+        run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
       - name: Read APK version
         id: version
         run: sed -n "s/.*versionName '\([^']*\)'.*/name=\1/p" android/app/build.gradle >> "$GITHUB_OUTPUT"
@@ -47,4 +47,5 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/app-release-unsigned.apk
             android/SIGNER_APK.cmd
+            android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error

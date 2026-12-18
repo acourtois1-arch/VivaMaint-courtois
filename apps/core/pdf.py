@@ -4,6 +4,7 @@ tableau, pied de page numéroté. Les montants arrivent déjà mis en forme (tex
 """
 import io
 
+from django.conf import settings
 from django.utils.translation import gettext
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
@@ -85,7 +86,7 @@ def table_report(*, company, title, subtitle, headers, rows, totals=None, notes=
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.grey)
-        canvas.drawString(doc.leftMargin, 8 * mm, _clean(f"VivaMaint · {company} · {generated}"))
+        canvas.drawString(doc.leftMargin, 8 * mm, _clean(f"{settings.EASYMAINT_NAME} · {company} · {generated}"))
         canvas.drawRightString(pagesize[0] - doc.rightMargin, 8 * mm, gettext("Page %(n)s") % {"n": document.page})
         canvas.restoreState()
 
@@ -177,7 +178,7 @@ def document(*, company, title, reference="", subtitle="", sections=(), signatur
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.grey)
-        canvas.drawString(doc.leftMargin, 8 * mm, _clean(f"VivaMaint · {company} · {generated}"))
+        canvas.drawString(doc.leftMargin, 8 * mm, _clean(f"{settings.EASYMAINT_NAME} · {company} · {generated}"))
         canvas.drawRightString(pagesize[0] - doc.rightMargin, 8 * mm, f"{_clean(reference)} · " + gettext("page %(n)s") % {"n": document_.page})
         canvas.restoreState()
 

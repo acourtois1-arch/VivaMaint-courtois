@@ -1,4 +1,4 @@
-# Courtois Terrain - Android 0.5.1
+# Courtois Terrain - Android 0.6.0
 
 ## Installation et mises à jour
 
@@ -17,6 +17,10 @@ synchronisez les saisies en attente, vérifiez leur arrivée sur le serveur et a
 vous reconnecter avant de désinstaller une ancienne application qui a le même identifiant.
 L’APK de test peut être installé à côté pour vérifier la VGP et les documents pendant cette transition.
 
+## Scanner en mode portrait
+
+Tenez le téléphone à la verticale et cadrez le code-barres à l’horizontale. Le scanner général accepte aussi les QR codes. Dans la fiche article, le bouton **Scanner le code-barres** remplit le champ.
+
 ## VGP et articles
 
 - **Machines → fiche matériel → Réaliser une VGP** : choisissez une grille, renseignez les points par
@@ -33,7 +37,7 @@ L’APK de test peut être installé à côté pour vérifier la VGP et les docu
 - Une fois telecharge, le fichier et son index sont disponibles hors connexion. Un fichier non telecharge n'est pas disponible sans reseau.
 - Les documents restent dans l'espace prive de l'application ; ils sont effaces en changeant de serveur ou en se deconnectant.
 - Les fichiers du serveur ne sont jamais exposes via des liens media publics : les endpoints doivent etre accessibles en HTTPS avec le jeton personnel.
-- Version serveur recommandée : Courtois 0.5.0, branche `release/0.5.0` (API `/api/v1/mobile/equipements/<id>/documents/`).
+- Version serveur recommandée : Courtois Terrain 0.6.0, branche `release/0.6.0` (API `/api/v1/mobile/equipements/<id>/documents/`).
 
 
 
@@ -76,8 +80,8 @@ Depuis le dossier `android`, double-cliquer sur **`COMPILER_APK.cmd`**.
 
 Prerequis :
 - **JDK 17** installe, avec `JAVA_HOME` pointe sur le JDK (ou `java.exe` accessible dans `PATH`).
-- **Android SDK Platform 35**, installe via Android Studio ; definir `ANDROID_HOME` si le SDK n'est pas a l'emplacement Windows standard.
-- **Gradle 8.9** accessible depuis `PATH` (`gradle.bat`), ou le wrapper Gradle si vous l'avez ajoute.
+- **Android SDK Platform 36**, installe via Android Studio ; definir `ANDROID_HOME` si le SDK n'est pas a l'emplacement Windows standard.
+- **Gradle 8.11.1** accessible depuis `PATH` (`gradle.bat`), ou le wrapper Gradle si vous l'avez ajoute.
 
 Le script verifie Java 17 et la plateforme Android 35, lance `assembleDebug` et copie le fichier dans :
 
@@ -92,7 +96,7 @@ En cas d'erreur, la fenetre conserve le message affiche. Aucune modification du 
 ## Compilation
 
 
-En local (SDK Android 35, JDK 17, Gradle 8.9) :
+En local (SDK Android 35, JDK 17, Gradle 8.11.1) :
 
 ```bash
 gradle -p android assembleDebug
@@ -128,3 +132,12 @@ La lecture renvoie toujours des donnees appartenant a l'entreprise courante. Les
 Les commandes sont atomiques. Si la meme commande est renvoyee avec le meme UUID et la meme empreinte, le serveur retourne la reponse deja enregistree. Les refus 400/403/404/409 restent dans la file pour diagnostic. Le telephone affiche l'etat sans effacer les operations en attente.
 
 Le stock cote mobile est une photographie de la derniere synchronisation. Les sorties sont **toujours revalidees** sur le serveur pour eviter le stock negatif. Une sortie peut etre refusee si du stock a ete consomme entre-temps.
+
+
+## Google Play
+
+Le bundle `app-release.aab` généré par GitHub Actions cible Android 16 (API 36). Pour le soumettre, signez-le avec la clé d’importation déclarée dans Play Console, par exemple via Android Studio.
+
+Le paquet de production utilise `fr.courtois.terrain.beta`. Si vous souhaitez que Google Play mette à jour les installations privées déjà signées avec votre clé Courtois, choisissez cette même clé comme clé de **signature de l’application** lors de la configuration de Play App Signing. La clé d’importation sert au dépôt du bundle. [Guide Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+
+Pour un premier essai avec l’équipe, utilisez le parcours **Tests internes**. Pour une mise au catalogue public, préparez la fiche, les déclarations, une politique de confidentialité et un accès de démonstration isolé pour la revue Google Play. [Guide Play Console](https://support.google.com/googleplay/android-developer/answer/9859152)

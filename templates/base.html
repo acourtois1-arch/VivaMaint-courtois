@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}VivaMaint{% endblock %} · VivaMaint</title>
+  <title>{% block title %}Accueil{% endblock %} · {{ app_name }}</title>
   <link rel="stylesheet" href="{% if LANGUAGE_BIDI %}{% static 'vendor/bootstrap.rtl.min.css' %}{% else %}{% static 'vendor/bootstrap.min.css' %}{% endif %}">
   <link rel="stylesheet" href="{% static 'css/easymaint.css' %}">
   {% block extra_head %}{% endblock %}
@@ -14,11 +14,11 @@
 <div class="app">
   <aside class="sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="{% translate 'Navigation principale' %}">
     <div class="offcanvas-header d-lg-none">
-      <span class="brand mb-0 pb-0"><span class="brand-logo">VM</span>VivaMaint</span>
+      <span class="brand mb-0 pb-0"><span class="brand-logo">CT</span>{{ app_name }}</span>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="{% translate 'Fermer le menu' %}"></button>
     </div>
     <div class="offcanvas-body">
-      <a class="brand d-none d-lg-flex" href="{% url 'dashboard:home' %}"><span class="brand-logo">VM</span>VivaMaint</a>
+      <a class="brand d-none d-lg-flex" href="{% url 'dashboard:home' %}"><span class="brand-logo">CT</span>{{ app_name }}</a>
       <nav aria-label="{% translate 'Modules' %}">
         {% for item in main_menu %}
           <a class="nav-item-em{% if item.active %} active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{% icon item.icon %}{{ item.label }}</a>
@@ -34,7 +34,7 @@
       {% endif %}
       <div class="sidebar-foot">
         <div class="fw-semibold">{{ tenant.name }}</div>
-        <div class="muted small"><a class="link-secondary" href="{% url 'core:about' %}">VivaMaint · {% translate "version" %} {{ easymaint_version }}</a></div>
+        <div class="muted small"><a class="link-secondary" href="{% url 'core:about' %}">{{ app_name }} · {% translate "version" %} {{ easymaint_version }}</a></div>
       </div>
     </div>
   </aside>

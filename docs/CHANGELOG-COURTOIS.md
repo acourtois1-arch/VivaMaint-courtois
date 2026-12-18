@@ -1,5 +1,12 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.6.0 — Courtois Terrain
+
+- Le web et Android portent le nom **Courtois Terrain** et affichent la version 0.6.0.
+- Le scanner Android fonctionne en mode portrait pour les codes-barres horizontaux et les QR codes.
+- La compilation produit un APK pour la distribution directe et un bundle AAB ciblant Android 16 (API 36).
+- Le README principal du fork s’ouvre en français.
+
 ## Android 0.5.1 — PDF, scan et saisie des VGP
 
 - Les rapports CT/VGP sont conservés avec une extension `.pdf` et ouverts en tant que PDF. Les anciens fichiers du cache sont repris s’ils contiennent bien un PDF.

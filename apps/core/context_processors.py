@@ -5,15 +5,16 @@ def easymaint(request):
     """Variables communes à toutes les pages : entreprise, menu filtré par les droits."""
     from django.conf import settings
 
+    branding = {"app_name": settings.EASYMAINT_NAME, "easymaint_version": settings.EASYMAINT_VERSION}
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
-        return {"tenant": None, "easymaint_version": settings.EASYMAINT_VERSION}
+        return {**branding, "tenant": None}
     resolver = getattr(request, "resolver_match", None)
     active = getattr(request, "nav_active", None)
     if active is None and resolver is not None:
         active = resolver.url_name and _guess_active(resolver.namespace, resolver.url_name)
     return {
-        "easymaint_version": settings.EASYMAINT_VERSION,
+        **branding,
         "tenant": getattr(request, "tenant", None),
         "main_menu": build_menu(user, NAVIGATION, active),
         "settings_menu": build_menu(user, SETTINGS_NAVIGATION, active),

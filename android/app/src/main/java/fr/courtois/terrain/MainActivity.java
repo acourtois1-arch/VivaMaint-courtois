@@ -112,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(Color.rgb(244,247,251));
         body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(28,26,28,40);
+        SystemInsets.apply(scroll);
         scroll.addView(body);setContentView(scroll);
         LinearLayout banner=new LinearLayout(this);banner.setOrientation(LinearLayout.HORIZONTAL);
         banner.setGravity(android.view.Gravity.CENTER_VERTICAL);banner.setPadding(18,18,18,18);
@@ -288,7 +289,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(22,0,22,0);
         EditText username=field(form,"Identifiant VivaMaint",false);
         EditText password=field(form,"Mot de passe",true);
-        new AlertDialog.Builder(this).setTitle("Connexion Courtois GMAO").setView(form)
+        new AlertDialog.Builder(this).setTitle("Connexion Courtois Terrain").setView(form)
                 .setPositiveButton("Connexion",(d,w)->background(()->{
                     JSONObject result=ApiClient.login(this,username.getText().toString().trim(),password.getText().toString());
                     SecureToken.save(this,result.getString("token"));
@@ -307,11 +308,17 @@ public class MainActivity extends AppCompatActivity {
                 },this::showHome))
                 .setNegativeButton("Annuler",null).show();
     }
-    private void scan(){
-        ScanOptions options=new ScanOptions();
-        options.setPrompt("Scanner un QR equipement ou un code-barres article");
-        options.setBeepEnabled(false);options.setOrientationLocked(false);
-        scanner.launch(options);
+    private void scan() {
+        scanner.launch(portraitScan("Cadrez le QR code ou le code-barres horizontal"));
+    }
+
+    private ScanOptions portraitScan(String prompt) {
+        ScanOptions options = new ScanOptions();
+        options.setCaptureActivity(PortraitCaptureActivity.class);
+        options.setOrientationLocked(false);
+        options.setPrompt(prompt);
+        options.setBeepEnabled(false);
+        return options;
     }
     private void openCode(String code){
         JSONObject x=db.findEquipment(code);
@@ -783,10 +790,8 @@ public class MainActivity extends AppCompatActivity {
                 scanBarcode.setText("Scanner le code-barres");
                 scanBarcode.setAllCaps(false);
                 scanBarcode.setOnClickListener(v -> {
-                    ScanOptions options = new ScanOptions();
+                    ScanOptions options = portraitScan("Cadrez le code-barres horizontal de l’article");
                     options.setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES);
-                    options.setPrompt("Cadrez le code-barres de l’article");
-                    options.setBeepEnabled(false);
                     articleBarcodeScanner.launch(options);
                 });
                 layout.addView(scanBarcode);

@@ -48,12 +48,12 @@ echo [OK] Java %JAVA_VER%
 
 rem Locate Android SDK, without overwriting an existing valid installation.
 set "SDK_DIR="
-if defined ANDROID_HOME if exist "%ANDROID_HOME%\platforms\android-35\android.jar" set "SDK_DIR=%ANDROID_HOME%"
-if not defined SDK_DIR if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\platforms\android-35\android.jar" set "SDK_DIR=%ANDROID_SDK_ROOT%"
-if not defined SDK_DIR if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Android\Sdk\platforms\android-35\android.jar" set "SDK_DIR=%LOCALAPPDATA%\Android\Sdk"
+if defined ANDROID_HOME if exist "%ANDROID_HOME%\platforms\android-36\android.jar" set "SDK_DIR=%ANDROID_HOME%"
+if not defined SDK_DIR if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\platforms\android-36\android.jar" set "SDK_DIR=%ANDROID_SDK_ROOT%"
+if not defined SDK_DIR if defined LOCALAPPDATA if exist "%LOCALAPPDATA%\Android\Sdk\platforms\android-36\android.jar" set "SDK_DIR=%LOCALAPPDATA%\Android\Sdk"
 if not defined SDK_DIR (
-  echo [ERREUR] Android SDK Platform 35 introuvable.
-  echo          Installez Android SDK Platform 35 avec Android Studio,
+  echo [ERREUR] Android SDK Platform 36 introuvable.
+  echo          Installez Android SDK Platform 36 avec Android Studio,
   echo          ou definissez ANDROID_HOME vers le repertoire du SDK.
   goto :failure
 )
@@ -61,7 +61,7 @@ set "ANDROID_HOME=%SDK_DIR%"
 set "ANDROID_SDK_ROOT=%SDK_DIR%"
 echo [OK] Android SDK : "%SDK_DIR%"
 
-rem Prefer the Gradle wrapper, if present. Otherwise Gradle 8.9 must be in PATH.
+rem Prefer the Gradle wrapper, if present. Otherwise Gradle 8.11.1 must be in PATH.
 set "GRADLE_COMMAND="
 if exist "gradlew.bat" (
   set "GRADLE_COMMAND=gradlew.bat"
@@ -75,7 +75,7 @@ if exist "gradlew.bat" (
 )
 if not defined GRADLE_COMMAND (
   echo [ERREUR] Gradle introuvable.
-  echo          Installez Gradle 8.9 dans PATH ou ajoutez le Gradle Wrapper
+  echo          Installez Gradle 8.11.1 dans PATH ou ajoutez le Gradle Wrapper
   echo          ^(gradlew.bat et dossier gradle/wrapper^) dans ce projet.
   goto :failure
 )

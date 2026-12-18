@@ -1,67 +1,82 @@
-# VivaMaint — free CMMS for industrial SMEs
+# Courtois Terrain
 
-**English** | [Français](README.fr.md)
+**Français** | [English](README.en.md)
 
-**Courtois 0.5.0** is available on [`release/0.5.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.5.0).
-See the [Courtois installation instructions](README.fr.md#édition-courtois-050).
+Courtois Terrain réunit une GMAO web auto-hébergée et une application Android pour le suivi du parc matériel, des interventions, des contrôles CT/VGP et du stock de pièces. L’application Android permet de saisir sur le terrain hors connexion et de synchroniser ensuite avec le serveur.
 
-*"The functional power of a professional CMMS, with the ease of use of a modern application."*
+## Version 0.6.0
 
-**Version 1.1.1** · free software under the **AGPL-3.0** license · © 2026 Jamil KHALFALLAH and contributors · a [JugurthaSoft](https://jugurthasoft.com) product
+- **Web** — version de production et mise à jour Docker sur la branche [`release/0.6.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.6.0).
+- **Android** — scan en mode portrait, APK à signer avec la clé Courtois et bundle AAB pour Play Console. [Guide Android](android/README.md)
+- [Historique des versions](docs/CHANGELOG-COURTOIS.md)
 
-Source code: https://github.com/JugurthaSoft/VivaMaint · Contact: contact@jugurthasoft.com
+Pour une installation Git existante, depuis le dossier Docker actuel, passer sur la branche de production et lancer la mise à jour. Le script sauvegarde les données avant de reconstruire les conteneurs.
 
-A web application in French or English (language chosen at installation), built with Django, HTMX, Bootstrap 5
-and PostgreSQL, and delivered as Docker containers. The same code runs on a server inside the plant, with no
-Internet access, or as a multi-company online service (SaaS).
+```bash
+git fetch origin
+git switch release/0.6.0
+sh scripts/update.sh
+```
 
-## Features
+La rubrique **À propos** doit afficher **Courtois Terrain · version 0.6.0**.
 
-- **Assets**: location tree, equipment and sub-assemblies, technical data, documents, meters, QR codes, PDF equipment sheet.
-- **Maintenance work**: work requests, corrective and improvement work orders, assignment, mobile technician screen (timer, checklist, report), production stoppages, validation, frozen costs, PDF work order sheet, Excel export.
-- **Preventive**: calendar and meter-based plans, automatic work order generation, postponement, schedule, completion rate.
-- **Condition monitoring**: measurement points, versioned thresholds (vibration, oil, temperature…), trend charts, alerts, trigger rules, CSV/Excel import, sensor API.
-- **Stores**: items, stores, suppliers, weighted average cost, reservation and issue to work orders with signed issue and return slips, stock counts, bills of materials, printable purchase requests, restocking suggestions.
-- **Costs and budget**: analysis by equipment, unit, family, maintenance type and month; annual budget per unit; Excel and PDF reports.
-- **KPIs**: MTBF, MTTR, availability, corrective rate, backlog… with their definitions; automatic monthly PDF report; home page customisable by each user.
-- **Commissioning**: Excel imports (equipment, items with initial stock, suppliers, maintenance history), with French or English column headers.
-- **Security and operations**: 8 roles and 29 editable permissions, activity log, data isolated per company, lockout after failed logins, in-app notifications, nightly automatic backups.
+## Projet d’origine
 
-## Quick installation
+« La puissance fonctionnelle d'une GMAO professionnelle, avec la simplicité d'utilisation d'une application moderne. »
 
-On Windows (with Docker Desktop installed), from the VivaMaint folder:
+**Issu de VivaMaint 1.1.1** · logiciel libre sous licence **AGPL-3.0** · © 2026 Jamil KHALFALLAH et contributeurs · un logiciel [JugurthaSoft](https://jugurthasoft.com)
+
+Code source : https://github.com/JugurthaSoft/VivaMaint · Contact : contact@jugurthasoft.com
+
+Application web en français ou en anglais, langue choisie à l'installation (Django, HTMX, Bootstrap 5, PostgreSQL), livrée en conteneurs Docker. Le même code
+sert pour une installation sur un serveur de l'usine, sans Internet, et pour un hébergement en ligne
+multi-entreprise (SaaS).
+
+## Fonctions
+
+- **Patrimoine** : localisations en arborescence, équipements et sous-ensembles, fiches techniques, documents, compteurs, QR codes, fiche PDF.
+- **Interventions** : demandes, ordres de travail correctifs et amélioratifs, affectation, écran mobile du technicien (chronomètre, check-list, compte rendu), arrêts de production, validation, coûts figés, fiche d'intervention PDF, export Excel.
+- **Préventif** : plans calendaires et sur compteur, génération automatique des OT, report, planning, taux de réalisation.
+- **Conditionnel** : points de mesure, seuils versionnés (vibrations, huiles, températures…), courbes, alertes, règles de déclenchement, import CSV/Excel, API pour capteurs.
+- **Magasin** : articles, magasins, fournisseurs, CMP, réservation et délivrance aux OT avec bons de sortie et de retour à signer, inventaires, nomenclatures, demandes d'achat imprimables, réapprovisionnement.
+- **Coûts et budget** : analyse par équipement, unité, famille, type, mois ; budget annuel par unité ; rapports Excel et PDF.
+- **Indicateurs** : MTBF, MTTR, disponibilités, taux de correctif, backlog… avec définitions ; rapport mensuel PDF automatique ; accueil personnalisable par utilisateur.
+- **Mise en service** : imports Excel (équipements, articles avec stock initial, fournisseurs, historique).
+- **Sécurité et exploitation** : 8 rôles et 29 droits modifiables, journal d'activité, données séparées par entreprise, blocage après échecs de connexion, notifications dans l'application, sauvegarde automatique chaque nuit.
+
+## Installation rapide
+
+Sous Windows (Docker Desktop installé), depuis le dossier d'VivaMaint :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Demo
 ```
 
-On Linux (with Docker installed):
+Sous Linux (Docker installé) :
 
 ```bash
 sh scripts/install.sh --demo
 ```
 
-Then open `http://<server-address>:8000`. Without `-Demo` / `--demo`, only your own company is created.
-The script asks for the installation language (French or English); the demo data is loaded in that language.
+Ouvrir ensuite `http://<adresse-du-serveur>:8000`. Sans `-Demo` / `--demo`, seule votre entreprise est créée.
+Le script demande la langue de l'installation (français ou anglais) ; la démonstration est chargée dans cette langue.
 
 ## Documentation
 
-The detailed guides are currently in French; English versions will follow.
+- [Installation et exploitation](docs/installation.md) : installation locale, sauvegarde et restauration, mise à jour, dépannage
+- [Déploiement en ligne (SaaS)](docs/deploiement-cloud.md) : serveur loué, HTTPS automatique, une adresse par entreprise
+- [Guide d'utilisation](docs/utilisation.md)
+- [Architecture](docs/architecture.md) : règles multi-entreprise, droits, conventions de code
+- [Historique des versions](docs/CHANGELOG.md)
+- API : `/api/v1/` (navigable une fois connecté). Pour un capteur ou un logiciel : `docker compose exec web python manage.py create_api_token <identifiant>`, puis en-tête `Authorization: Token <jeton>` ; envoi de mesures sur `/api/v1/mesures/` (voir le guide d'utilisation).
 
-- [Installation and operation](docs/installation.md): local installation, backup and restore, updates, troubleshooting
-- [Online deployment (SaaS)](docs/deploiement-cloud.md): rented server, automatic HTTPS, one address per company
-- [User guide](docs/utilisation.md)
-- [Architecture](docs/architecture.md): multi-company rules, permissions, coding conventions
-- [Changelog](docs/CHANGELOG.md)
-- API: `/api/v1/` (browsable once logged in). For a sensor or another application: `docker compose exec web python manage.py create_api_token <username>`, then the header `Authorization: Token <token>`; measurements are sent to `/api/v1/mesures/` (see the user guide).
-
-## Development
+## Développement
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements/dev.txt
-sh scripts/vendor_static.sh          # Bootstrap, HTMX, Chart.js served locally
-python manage.py migrate             # SQLite by default in development
+sh scripts/vendor_static.sh          # Bootstrap, HTMX, Chart.js en local
+python manage.py migrate             # SQLite par défaut en développement
 python manage.py load_demo --password "Demo-VivaMaint-2026"
 python manage.py runserver
 ```
@@ -69,24 +84,22 @@ python manage.py runserver
 ### Tests
 
 ```bash
-pytest                                          # locally
-docker compose run --rm web pytest              # in the container (EASYMAINT_REQUIREMENTS=dev in .env)
+pytest                                          # en local
+docker compose run --rm web pytest              # dans le conteneur (EASYMAINT_REQUIREMENTS=dev dans .env)
 ```
 
-The test suite covers in particular: data isolation between companies (database, forms, API, files, QR codes),
-role permissions on every page, document numbering, meter rules, the audit log, the consistency between models
-and migrations, and the completeness of the English translation.
+La suite couvre notamment : l'isolation des données entre entreprises (base, formulaires, API, fichiers, QR codes), les droits par rôle, la numérotation des documents, les règles des compteurs, le journal d'audit et la concordance entre modèles et migrations.
 
-## Contributing
+## Contribuer
 
-Contributions are welcome (fixes, translations, new features): see [CONTRIBUTING.md](CONTRIBUTING.md).
+Les contributions sont bienvenues (corrections, traductions, nouvelles fonctions) : voir [CONTRIBUTING.fr.md](CONTRIBUTING.fr.md).
 
-## License and services
+## Licence et services
 
-VivaMaint is free software: you can use, study, modify and redistribute it under the terms of the
-[GNU Affero General Public License version 3](LICENSE) (see also [COPYRIGHT](COPYRIGHT)).
-If you offer a modified version to users over a network (online service), you must give them access to its
-source code (`EASYMAINT_SOURCE_URL`, shown on the "About" page).
+VivaMaint est un logiciel libre : vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer selon les
+termes de la [GNU Affero General Public License version 3](LICENSE) (voir aussi [COPYRIGHT](COPYRIGHT)).
+Si vous proposez une version modifiée à des utilisateurs par un réseau (service en ligne), vous devez leur
+donner accès à son code source (`EASYMAINT_SOURCE_URL`, affiché dans la page « À propos »).
 
-The author offers installation, commissioning (data migration, configuration), team training, hosting and
-custom development: contact@jugurthasoft.com.
+L'auteur propose l'installation, la mise en service (reprise de l'existant, paramétrage), la formation des
+équipes, l'hébergement et les développements sur mesure : contact@jugurthasoft.com.
