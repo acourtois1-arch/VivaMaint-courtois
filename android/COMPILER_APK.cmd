@@ -15,6 +15,7 @@ if not exist "settings.gradle" (
 )
 
 rem Locate Java 17: prefer JAVA_HOME, otherwise use Java from PATH.
+if defined JAVA_HOME set "JAVA_HOME=%JAVA_HOME:"=%"
 if defined JAVA_HOME (
   if exist "%JAVA_HOME%\bin\java.exe" (
     set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
@@ -31,9 +32,18 @@ if defined JAVA_HOME (
   set "JAVA_EXE=java.exe"
 )
 
+rem Call Java directly: FOR /F command substitution reparses quoted executable paths.
 set "JAVA_VER="
 set "JAVA_MAJOR="
-for /f "tokens=3" %%V in ('"%JAVA_EXE%" -version 2^>^&1 ^| findstr /C:"version"') do set "JAVA_VER=%%~V"
+set "JAVA_VERSION_LOG=%TEMP%\courtois-java-%RANDOM%-%RANDOM%.txt"
+"%JAVA_EXE%" -version > "%JAVA_VERSION_LOG%" 2>&1
+if errorlevel 1 (
+  del "%JAVA_VERSION_LOG%" >nul 2>&1
+  echo [ERREUR] Impossible de demarrer Java : "%JAVA_EXE%"
+  goto :failure
+)
+for /f "usebackq tokens=1,2,3" %%A in ("%JAVA_VERSION_LOG%") do if /i "%%B"=="version" if not defined JAVA_VER set "JAVA_VER=%%~C"
+del "%JAVA_VERSION_LOG%" >nul 2>&1
 if not defined JAVA_VER (
   echo [ERREUR] Impossible de lire la version Java.
   goto :failure

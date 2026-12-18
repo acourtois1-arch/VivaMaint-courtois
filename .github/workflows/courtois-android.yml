@@ -43,3 +43,31 @@ jobs:
             android/SIGNER_APK.cmd
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+
+  windows-compiler:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Check Java detection with Windows paths containing spaces
+        working-directory: android
+        shell: pwsh
+        run: |
+          $javaPath = Join-Path $env:RUNNER_TEMP 'Courtois Java (JDK 17)'
+          New-Item -ItemType Junction -Path $javaPath -Target $env:JAVA_HOME | Out-Null
+          $env:JAVA_HOME = $javaPath
+          $env:ANDROID_HOME = Join-Path $env:RUNNER_TEMP 'Courtois Android SDK'
+          $platformDir = Join-Path $env:ANDROID_HOME 'platforms\android-36'
+          New-Item -ItemType Directory -Force -Path $platformDir | Out-Null
+          New-Item -ItemType File -Path (Join-Path $platformDir 'android.jar') | Out-Null
+          Set-Content -Path gradlew.bat -Value @('@echo off', 'echo COURTOIS_GRADLE_REACHED', 'exit /b 1')
+          $output = cmd.exe /d /c 'call COMPILER_APK.cmd < NUL' | Out-String
+          Write-Host $output
+          if ($output -notmatch '\[OK\] Java 17' -or $output -notmatch 'COURTOIS_GRADLE_REACHED') {
+            throw 'The Windows compiler did not recognize the JDK or reach Gradle.'
+          }
+          exit 0
