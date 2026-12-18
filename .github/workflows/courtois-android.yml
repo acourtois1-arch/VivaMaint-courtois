@@ -41,11 +41,13 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/app-release-unsigned.apk
             android/SIGNER_APK.cmd
+            android/InstallerApkSigner.java
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
 
   windows-compiler:
+    needs: assemble
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +55,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Courtois-Terrain-v*-a-signer
+          path: windows-apk-ci
+          merge-multiple: true
       - name: Save JDK 17 location
         shell: pwsh
         run: |
@@ -88,6 +95,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'The generated keystore could not be opened.' }
             cmd.exe /d /c 'call SIGNER_APK.cmd --creer-cle < NUL'
             if ($LASTEXITCODE -ne 0) { throw 'The existing key was not reused.' }
+            $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+            & "$javaPath\bin\java.exe" InstallerApkSigner.java (Join-Path $env:LOCALAPPDATA 'CourtoisTerrain\outils\build-tools-35.0.0\apksigner.jar')
+            if ($LASTEXITCODE -ne 0) { throw 'The Google apksigner download failed.' }
+            $apk = Get-ChildItem ../windows-apk-ci -Recurse -Filter app-release-unsigned.apk | Select-Object -First 1
+            Copy-Item $apk.FullName courtois-ci-non-signe.apk
+            cmd.exe /d /c 'call SIGNER_APK.cmd courtois-ci-non-signe.apk < courtois-ci-password.txt'
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path courtois-ci-signe.apk)) {
+              throw 'The Windows signer did not produce and verify the signed APK.'
+            }
           }
           finally {
             Remove-Item courtois-ci-password.txt -ErrorAction SilentlyContinue

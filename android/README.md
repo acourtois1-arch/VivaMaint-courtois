@@ -8,7 +8,7 @@ signée avec la même clé et un numéro de version croissant pour conserver les
 Sous Windows, avec un JDK compatible (Java 17 recommandé), créez la clé une seule fois
 avec `SIGNER_APK.cmd --creer-cle`. Elle est protégée par votre mot de passe et conservée dans
 `%LOCALAPPDATA%\CourtoisTerrain\signature`. Gardez une copie protégée de ce fichier.
-Avec Android SDK Build-Tools 35.0.0 installé, pour signer un APK fourni par GitHub Actions, exécutez `SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk`.
+Pour signer un APK fourni par GitHub Actions, exécutez `SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk`. Si les Build-Tools sont absents, le kit récupère et vérifie apksigner depuis Google au premier lancement de la signature.
 Pour compiler et signer depuis le code source, lancez `COMPILER_APK.cmd`. Utilisez cette même clé pour chaque mise à jour.
 
 Les anciens APK debug ont été signés avec des certificats distincts. Pour passer à l’APK de distribution,

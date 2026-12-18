@@ -22,22 +22,17 @@ if not exist "%COURTOIS_KEY%" (
   exit /b 1
 )
 
-set "SDK=%ANDROID_HOME%"
-if not defined SDK set "SDK=%ANDROID_SDK_ROOT%"
-if not defined SDK set "SDK=%LOCALAPPDATA%\Android\Sdk"
-set "SIGNER=%SDK%\build-tools\35.0.0\apksigner.bat"
-if not exist "%SIGNER%" (
-  echo Android SDK Build-Tools 35.0.0 introuvable : "%SIGNER%"
-  exit /b 1
-)
-
 call :selectJdk
 if errorlevel 1 exit /b 1
-
-set "SIGNED_APK=%~dpn1-signe.apk"
-call "%SIGNER%" sign --ks "%COURTOIS_KEY%" --ks-key-alias courtois-terrain --out "%SIGNED_APK%" "%~f1"
+call :findApkSigner
 if errorlevel 1 exit /b 1
-call "%SIGNER%" verify --verbose "%SIGNED_APK%"
+
+set "APK_STEM=%~n1"
+if /I "%APK_STEM:~-10%"=="-non-signe" set "APK_STEM=%APK_STEM:~0,-10%"
+set "SIGNED_APK=%~dp1%APK_STEM%-signe.apk"
+"%JAVA_HOME%\bin\java.exe" -jar "%COURTOIS_APKSIGNER%" sign --ks "%COURTOIS_KEY%" --ks-key-alias courtois-terrain --out "%SIGNED_APK%" "%~f1"
+if errorlevel 1 exit /b 1
+"%JAVA_HOME%\bin\java.exe" -jar "%COURTOIS_APKSIGNER%" verify --verbose "%SIGNED_APK%"
 if errorlevel 1 exit /b 1
 echo APK a installer : "%SIGNED_APK%"
 exit /b 0
@@ -119,4 +114,29 @@ if %COURTOIS_CANDIDATE_MAJOR% LSS 17 exit /b 0
 if %COURTOIS_CANDIDATE_MAJOR% GTR 23 exit /b 0
 set "COURTOIS_SELECTED_JDK=%~1"
 set "COURTOIS_JAVA_VERSION=%COURTOIS_CANDIDATE_VERSION%"
+exit /b 0
+
+:findApkSigner
+set "COURTOIS_APKSIGNER="
+if defined ANDROID_HOME call :findSdkApkSigner "%ANDROID_HOME:"=%"
+if not defined COURTOIS_APKSIGNER if defined ANDROID_SDK_ROOT call :findSdkApkSigner "%ANDROID_SDK_ROOT:"=%"
+if not defined COURTOIS_APKSIGNER call :findSdkApkSigner "%LOCALAPPDATA%\Android\Sdk"
+if defined COURTOIS_APKSIGNER exit /b 0
+
+set "COURTOIS_APKSIGNER=%LOCALAPPDATA%\CourtoisTerrain\outils\build-tools-35.0.0\apksigner.jar"
+if not exist "%~dp0InstallerApkSigner.java" (
+  echo [ERREUR] InstallerApkSigner.java est introuvable. Decompressez le kit complet.
+  exit /b 1
+)
+"%JAVA_HOME%\bin\java.exe" "%~dp0InstallerApkSigner.java" "%COURTOIS_APKSIGNER%"
+exit /b
+
+:findSdkApkSigner
+if exist "%~1\build-tools\35.0.0\lib\apksigner.jar" (
+  set "COURTOIS_APKSIGNER=%~1\build-tools\35.0.0\lib\apksigner.jar"
+  exit /b 0
+)
+for /d %%D in ("%~1\build-tools\*") do (
+  if exist "%%~fD\lib\apksigner.jar" set "COURTOIS_APKSIGNER=%%~fD\lib\apksigner.jar"
+)
 exit /b 0
