@@ -77,7 +77,7 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 Depuis le dossier `android`, double-cliquer sur **`COMPILER_APK.cmd`**.
 
 Prerequis :
-- **JDK 17** installe, avec `JAVA_HOME` pointe sur le JDK (ou `java.exe` accessible dans `PATH`).
+- **JDK 17** recommandé. Le script sélectionne un JDK de 17 à 23 depuis `JAVA_HOME`, le `PATH` ou les dossiers d’installation usuels (dont Android Studio). Pour un JDK installé ailleurs, indiquez son dossier avec `COURTOIS_JDK_HOME`.
 - **Android SDK Platform 36**, installe via Android Studio ; definir `ANDROID_HOME` si le SDK n'est pas a l'emplacement Windows standard.
 - **Gradle 8.11.1** accessible depuis `PATH` (`gradle.bat`), ou le wrapper Gradle si vous l'avez ajoute.
 

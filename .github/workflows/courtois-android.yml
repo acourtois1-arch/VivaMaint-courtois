@@ -53,13 +53,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Check Java detection with Windows paths containing spaces
+      - name: Save JDK 17 location
+        shell: pwsh
+        run: |
+          "COURTOIS_TEST_JDK=$env:JAVA_HOME" >> $env:GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+      - name: Select a compatible JDK when JAVA_HOME points to Java 8
         working-directory: android
         shell: pwsh
         run: |
           $javaPath = Join-Path $env:RUNNER_TEMP 'Courtois Java (JDK 17)'
-          New-Item -ItemType Junction -Path $javaPath -Target $env:JAVA_HOME | Out-Null
-          $env:JAVA_HOME = $javaPath
+          New-Item -ItemType Junction -Path $javaPath -Target $env:COURTOIS_TEST_JDK | Out-Null
+          $env:PATH = "$env:JAVA_HOME\bin;$javaPath\bin;$env:PATH"
           $env:ANDROID_HOME = Join-Path $env:RUNNER_TEMP 'Courtois Android SDK'
           $platformDir = Join-Path $env:ANDROID_HOME 'platforms\android-36'
           New-Item -ItemType Directory -Force -Path $platformDir | Out-Null
