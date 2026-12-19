@@ -161,6 +161,7 @@ class Equipment(TenantScopedModel):
         verbose_name=_("responsable"),
     )
     status = models.CharField(_("état"), max_length=20, choices=Status.choices, default=Status.IN_SERVICE)
+    purge_at = models.DateTimeField(null=True, blank=True, db_index=True, editable=False)
     criticality = models.CharField(_("criticité"), max_length=1, choices=Criticality.choices, default=Criticality.B)
     photo = models.ImageField(_("photo"), upload_to=equipment_photo_upload_to, blank=True)
     required_hours_per_day = models.DecimalField(
@@ -187,6 +188,14 @@ class Equipment(TenantScopedModel):
 
     def get_absolute_url(self):
         return reverse("assets:equipment_detail", args=[self.pk])
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if self.status != self.Status.RETIRED and (update_fields is None or "status" in update_fields):
+            self.purge_at = None
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "purge_at"}
+        super().save(*args, **kwargs)
 
     @property
     def status_badge(self):

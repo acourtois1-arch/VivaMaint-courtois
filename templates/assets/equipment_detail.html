@@ -371,8 +371,9 @@
 {% if user.role.code == "admin" %}
 <section class="card-em mt-4">
   <h2>Administration du matériel</h2>
-  <p class="small muted">Le retrait du parc conserve les VGP, les interventions, les relevés et les documents. La suppression définitive est réservée aux matériels vierges sans historique.</p>
+  <p class="small muted">{% translate "Le retrait du parc conserve l’historique. Une purge programmée efface la fiche, les interventions, les relevés et les documents liés. Les mouvements de stock restent dans le journal du magasin." %}</p>
   <div class="row g-3">
+    {% if equipment.status != "retired" %}
     <div class="col-md-6">
       <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'retire' %}">
         {% csrf_token %}
@@ -390,6 +391,31 @@
         <button type="submit" class="btn btn-outline-danger" data-confirm="Suppression définitive de ce matériel vierge ? Cette action est irréversible.">Supprimer définitivement</button>
       </form>
     </div>
+    {% elif retention_enabled %}
+    <div class="col-md-6">
+      {% if equipment.purge_at %}
+      <p>{% blocktranslate with date=equipment.purge_at|date:"d/m/Y – H:i" %}Purge prévue à partir du {{ date }}.{% endblocktranslate %}</p>
+      {% if can_cancel_purge %}
+      <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'cancel_purge' %}">
+        {% csrf_token %}
+        <button class="btn btn-outline-secondary">{% translate "Annuler la purge" %}</button>
+      </form>
+      {% endif %}
+      {% else %}
+      <form method="post" action="{% url 'assets:equipment_admin_action' equipment.pk 'schedule_purge' %}">
+        {% csrf_token %}
+        <label class="form-label" for="equipment-retention">{% translate "Durée de conservation" %}</label>
+        <select id="equipment-retention" class="form-select mb-2" name="delay">
+          <option value="365">{% translate "365 jours" %}</option>
+          <option value="730">{% translate "730 jours" %}</option>
+        </select>
+        <label class="form-label" for="equipment-confirmation">{% translate "Code à recopier" %}</label>
+        <input id="equipment-confirmation" class="form-control mb-2" name="confirmation" required placeholder="{{ equipment.code }}">
+        <button class="btn btn-outline-danger" data-confirm="{% translate 'Programmer la suppression définitive de la fiche et de son historique ?' %}">{% translate "Programmer la purge" %}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 </section>
 {% endif %}

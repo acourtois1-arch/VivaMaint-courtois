@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -5,13 +7,14 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.middleware.csrf import rotate_token
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core.models import Tenant
 
 from .models import ManagedSpace
-from .spaces import SESSION_KEY, available_spaces, can_manage_spaces, create_space
+from .spaces import SESSION_KEY, accessible_spaces, available_spaces, can_manage_spaces, create_space
 
 
 class SpaceForm(forms.Form):
@@ -43,7 +46,9 @@ def space_admin(request, pk=None):
     owner = request.account_user
     if not can_manage_spaces(owner):
         raise PermissionDenied
-    space = get_object_or_404(available_spaces(owner), pk=pk) if pk is not None else None
+    spaces = available_spaces(owner)
+    live_spaces = spaces.filter(purge_at__isnull=True)
+    space = get_object_or_404(live_spaces, pk=pk) if pk is not None else None
     initial = None
     if space:
         initial = {"name": space.tenant.name, "code": space.tenant.code, "kind": space.kind,
@@ -54,6 +59,7 @@ def space_admin(request, pk=None):
         values = form.cleaned_data
         if space:
             with transaction.atomic():
+                space = get_object_or_404(live_spaces.select_for_update(of=("self",)), pk=pk)
                 space.tenant.name = values["name"]
                 space.tenant.is_active = values["is_active"]
                 space.tenant.save(update_fields=["name", "is_active"])
@@ -75,7 +81,8 @@ def space_admin(request, pk=None):
             messages.success(request, _("Dossier enregistré."))
             return redirect("accounts:space_admin")
     return render(request, "accounts/spaces.html", {
-        "spaces": available_spaces(owner), "home": owner.tenant, "form": form, "editing": space,
+        "spaces": live_spaces, "trash": spaces.filter(purge_at__isnull=False).order_by("purge_at"),
+        "home": owner.tenant, "form": form, "editing": space, "now": timezone.now(),
     })
 
 
@@ -89,11 +96,45 @@ def switch_space(request):
     if pk:
         if not pk.isascii() or not pk.isdecimal() or len(pk) > 18:
             raise PermissionDenied
-        space = get_object_or_404(available_spaces(owner).filter(
-            tenant__is_active=True, operator__is_active=True,
-        ), pk=pk)
+        space = get_object_or_404(accessible_spaces(owner), pk=pk)
         request.session[SESSION_KEY] = space.pk
     else:
         request.session.pop(SESSION_KEY, None)
     rotate_token(request)
     return redirect("accounts:user_list" if request.POST.get("manage_users") == "1" else "dashboard:home")
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def space_retention(request, pk, action):
+    owner = request.account_user
+    if not can_manage_spaces(owner):
+        raise PermissionDenied
+    space = get_object_or_404(available_spaces(owner).select_for_update(of=("self",)),
+                              pk=pk, kind=ManagedSpace.Kind.CLIENT)
+    now = timezone.now()
+    if action == "trash" and space.purge_at is None:
+        delay = request.POST.get("delay")
+        if delay not in {"30", "60"} or request.POST.get("confirmation", "").strip() != space.tenant.code:
+            messages.error(request, _("Choisissez une durée et saisissez le code du dossier pour confirmer."))
+            return redirect("accounts:space_edit", pk=pk)
+        space.active_before_trash = space.tenant.is_active
+        space.purge_at = now + timedelta(days=int(delay))
+        space.tenant.is_active = False
+        space.tenant.save(update_fields=["is_active"])
+        space.save(update_fields=["purge_at", "active_before_trash"])
+        if request.session.get(SESSION_KEY) == pk:
+            request.session.pop(SESSION_KEY)
+            rotate_token(request)
+        messages.success(request, _("Dossier client placé dans la corbeille."))
+    elif action == "restore" and space.purge_at is not None and space.purge_at > now:
+        space.tenant.is_active = space.active_before_trash
+        space.tenant.save(update_fields=["is_active"])
+        space.purge_at = None
+        space.active_before_trash = False
+        space.save(update_fields=["purge_at", "active_before_trash"])
+        messages.success(request, _("Dossier client restauré."))
+    else:
+        messages.error(request, _("Cette action ne correspond plus à l’état du dossier."))
+    return redirect("accounts:space_admin")

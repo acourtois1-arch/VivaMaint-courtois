@@ -10205,3 +10205,106 @@ msgstr "Maintenance saved."
 
 msgid "Nouvel entretien"
 msgstr "New maintenance entry"
+
+msgid "Ouvre « Gérer les accès » sur le dossier voulu, puis crée un compte et choisis son rôle dans ce dossier."
+msgstr "Select “Manage access” for the folder, then create an account and choose its role in that folder."
+
+msgid "Corbeille des dossiers clients"
+msgstr "Client folder trash"
+
+#, python-format
+msgid "Purge à partir du %(date)s"
+msgstr "Purge from %(date)s"
+
+msgid "Restaurer"
+msgstr "Restore"
+
+msgid "Mettre le dossier à la corbeille"
+msgstr "Move the folder to trash"
+
+msgid "Les accès sont coupés immédiatement. À l’échéance, le dossier et ses comptes, équipements, historiques, documents et stocks sont purgés."
+msgstr "Access is disabled immediately. At the end of the retention period, the folder and its accounts, equipment, history, documents and stock are purged."
+
+msgid "Durée de conservation"
+msgstr "Retention period"
+
+msgid "60 jours"
+msgstr "60 days"
+
+msgid "30 jours"
+msgstr "30 days"
+
+msgid "Code à recopier"
+msgstr "Type the code to confirm"
+
+msgid "Couper l’accès à ce dossier et programmer sa purge définitive ?"
+msgstr "Disable access to this folder and schedule its permanent deletion?"
+
+msgid "Mettre à la corbeille"
+msgstr "Move to trash"
+
+#, python-format
+msgid "Dossier %(folder)s. Le rôle fixe les actions autorisées dans ce dossier."
+msgstr "Folder %(folder)s. The role determines the actions allowed in this folder."
+
+msgid "Propriétaire des dossiers"
+msgstr "Folder owner"
+
+#, python-format
+msgid "Ce compte est rattaché au dossier %(folder)s. Le rôle Administrateur permet de gérer les utilisateurs et les réglages de ce dossier."
+msgstr "This account belongs to the %(folder)s folder. The Administrator role can manage users and settings for that folder."
+
+msgid "Le retrait du parc conserve l’historique. Une purge programmée efface la fiche, les interventions, les relevés et les documents liés. Les mouvements de stock restent dans le journal du magasin."
+msgstr "Retiring equipment preserves its history. A scheduled purge removes the record, work orders, readings and related documents. Stock movements stay in the warehouse ledger."
+
+#, python-format
+msgid "Purge prévue à partir du %(date)s."
+msgstr "Purge scheduled from %(date)s."
+
+msgid "Annuler la purge"
+msgstr "Cancel purge"
+
+msgid "365 jours"
+msgstr "365 days"
+
+msgid "730 jours"
+msgstr "730 days"
+
+msgid "Programmer la suppression définitive de la fiche et de son historique ?"
+msgstr "Schedule permanent deletion of the equipment record and its history?"
+
+msgid "Programmer la purge"
+msgstr "Schedule purge"
+
+msgid "Le propriétaire doit conserver le rôle Administrateur."
+msgstr "The folder owner must keep the Administrator role."
+
+msgid "Choisissez une durée et saisissez le code du dossier pour confirmer."
+msgstr "Choose a retention period and enter the folder code to confirm."
+
+msgid "Dossier client placé dans la corbeille."
+msgstr "Client folder moved to trash."
+
+msgid "Dossier client restauré."
+msgstr "Client folder restored."
+
+msgid "Cette action ne correspond plus à l’état du dossier."
+msgstr "This action no longer matches the state of the folder."
+
+msgid "Une purge est déjà programmée pour ce matériel."
+msgstr "A purge is already scheduled for this equipment."
+
+msgid "Réformez le matériel avant de programmer sa purge."
+msgstr "Retire the equipment before scheduling its purge."
+
+msgid "Choisissez une durée et saisissez le code du matériel pour confirmer."
+msgstr "Choose a retention period and enter the equipment code to confirm."
+
+msgid "Purge du matériel programmée."
+msgstr "Equipment purge scheduled."
+
+msgid "Purge du matériel annulée."
+msgstr "Equipment purge canceled."
+
+msgid "Cette action ne correspond plus à l’état du matériel."
+msgstr "This action no longer matches the state of the equipment."

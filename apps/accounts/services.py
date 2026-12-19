@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 
 from apps.core.models import Tenant
@@ -29,6 +30,7 @@ def create_tenant(*, name, code, admin_username, admin_password, admin_email="",
     user = User(
         username=admin_username, email=admin_email, first_name=admin_first_name, last_name=admin_last_name,
         tenant=tenant, role=admin_role, job_title=str(admin_role),
+        manages_spaces=settings.DEPLOYMENT_MODE == "onprem",
     )
     user.set_password(admin_password)
     user.full_clean(exclude=["password"])

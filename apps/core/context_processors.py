@@ -1,4 +1,4 @@
-from apps.accounts.spaces import available_spaces, can_manage_spaces
+from apps.accounts.spaces import accessible_spaces, can_manage_spaces
 
 from .navigation import NAVIGATION, SETTINGS_NAVIGATION, build_menu
 
@@ -21,7 +21,7 @@ def easymaint(request):
         **branding,
         "manages_spaces": manages_spaces,
         "home_space": owner.tenant if manages_spaces else None,
-        "managed_spaces": available_spaces(owner).filter(tenant__is_active=True, operator__is_active=True) if manages_spaces else (),
+        "managed_spaces": accessible_spaces(owner) if manages_spaces else (),
 
         "tenant": getattr(request, "tenant", None),
         "main_menu": build_menu(user, NAVIGATION, active),

@@ -61,6 +61,7 @@ class User(AbstractUser):
     role = models.ForeignKey(
         Role, on_delete=models.PROTECT, null=True, blank=True, related_name="users", verbose_name=_("rôle"),
     )
+    manages_spaces = models.BooleanField(default=False, editable=False)
     phone = models.CharField(_("téléphone"), max_length=30, blank=True)
     job_title = models.CharField(_("fonction"), max_length=100, blank=True)
 
@@ -103,6 +104,8 @@ class ManagedSpace(models.Model):
     owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name="managed_spaces")
     operator = models.OneToOneField(User, on_delete=models.PROTECT, related_name="space_operator")
     kind = models.CharField(max_length=8, choices=Kind.choices)
+    purge_at = models.DateTimeField(null=True, blank=True, db_index=True, editable=False)
+    active_before_trash = models.BooleanField(default=False, editable=False)
     contact = models.CharField(max_length=160, blank=True)
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30, blank=True)

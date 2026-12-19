@@ -2,7 +2,7 @@
 {% block title %}{% translate "Utilisateurs" %}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>{% translate "Utilisateurs" %}</h1><p class="sub">{% translate "Comptes de votre entreprise et leurs rôles." %}</p></div>
+  <div><h1>{% translate "Utilisateurs" %}</h1><p class="sub">{% blocktranslate with folder=request.tenant.name %}Dossier {{ folder }}. Le rôle fixe les actions autorisées dans ce dossier.{% endblocktranslate %}</p></div>
   <a class="btn btn-primary" href="{% url 'accounts:user_create' %}">{% icon "plus" %} {% translate "Nouvel utilisateur" %}</a>
 </div>
 <form class="d-flex flex-wrap gap-2 mb-3" method="get">
@@ -26,7 +26,12 @@
         <td>{{ u.job_title|default:"—" }}</td>
         <td class="mono">{{ u.last_login|date:"d/m/Y H:i"|default:"—" }}</td>
         <td>{% if u.is_active %}<span class="badge-em b-green">{% translate "Actif" %}</span>{% else %}<span class="badge-em b-gray">{% translate "Désactivé" %}</span>{% endif %}</td>
-        <td class="text-end text-nowrap"><a href="{% url 'accounts:user_update' u.pk %}">{% translate "Modifier" %}</a> · <a href="{% url 'accounts:user_password' u.pk %}">{% translate "Mot de passe" %}</a></td>
+        <td class="text-end text-nowrap">{% if u.manages_spaces %}
+          <span class="muted">{% translate "Propriétaire des dossiers" %}</span>
+          {% if u.pk == user.pk %} · <a href="{% url 'accounts:user_update' u.pk %}">{% translate "Modifier" %}</a> · <a href="{% url 'accounts:profile' %}">{% translate "Mot de passe" %}</a>{% endif %}
+        {% else %}
+          <a href="{% url 'accounts:user_update' u.pk %}">{% translate "Modifier" %}</a> · <a href="{% url 'accounts:user_password' u.pk %}">{% translate "Mot de passe" %}</a>
+        {% endif %}</td>
       </tr>
     {% empty %}
       <tr><td colspan="7" class="empty-state">{% translate "Aucun utilisateur." %}</td></tr>

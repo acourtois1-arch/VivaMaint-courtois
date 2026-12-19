@@ -3,6 +3,7 @@
 {% block content %}
 <div class="breadcrumb-em"><a href="{% url 'accounts:user_list' %}">{% translate "Utilisateurs" %}</a> › {% if managed_user %}{{ managed_user }}{% else %}{% translate "Nouveau" %}{% endif %}</div>
 <div class="page-head"><div><h1>{% if managed_user %}{{ managed_user }}{% else %}{% translate "Nouvel utilisateur" %}{% endif %}</h1></div></div>
+<p class="sub">{% blocktranslate with folder=request.tenant.name %}Ce compte est rattaché au dossier {{ folder }}. Le rôle Administrateur permet de gérer les utilisateurs et les réglages de ce dossier.{% endblocktranslate %}</p>
 <form method="post" novalidate class="card-em" style="max-width:720px">{% csrf_token %}
   {% include "partials/_form.html" %}
   <div class="form-actions">

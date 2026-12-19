@@ -3,6 +3,7 @@ import mimetypes
 from datetime import date, timedelta
 
 from django.apps import apps as django_apps
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
@@ -233,6 +234,8 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
             "maintenance_entries": equipment.maintenance_entries.filter(cancelled_at__isnull=True).select_related("item", "created_by").order_by("-performed_on", "-pk")[:15],
             "attachment_count": Attachment.objects.filter(content_type=content_type, object_id=equipment.pk).count(),
             "statuses": Equipment.Status.choices,
+            "retention_enabled": settings.DEPLOYMENT_MODE == "onprem",
+            "can_cancel_purge": bool(equipment.purge_at and equipment.purge_at > timezone.now()),
         })
         # Interventions : lues via le module workorders s'il est installé (dépendance optionnelle, vers l'aval).
         if django_apps.is_installed("apps.workorders") and self.request.user.has_capability("workorders.view"):
@@ -473,6 +476,8 @@ def equipment_admin_action(request, pk, action):
 
     _tenant_required(request)
     require_correction_admin(request.user)
+    if action in {"schedule_purge", "cancel_purge"}:
+        return equipment_retention(request, pk, action)
     reason = (request.POST.get("reason") or "").strip()
     if len(reason) < 5 or len(reason) > 500:
         messages.error(request, "Indiquez un motif de 5 a 500 caracteres.")
@@ -490,6 +495,9 @@ def equipment_admin_action(request, pk, action):
             return redirect("assets:equipment_detail", pk=pk)
         if action != "purge":
             raise Http404
+        if equipment.purge_at:
+            messages.error(request, _("Une purge est déjà programmée pour ce matériel."))
+            return redirect(equipment.get_absolute_url())
         if request.POST.get("confirmation", "").strip() != equipment.code:
             messages.error(request, "Saisissez exactement le code du materiel pour confirmer.")
             return redirect("assets:equipment_detail", pk=pk)
@@ -516,6 +524,37 @@ def equipment_admin_action(request, pk, action):
         equipment.delete()
     messages.success(request, "Materiel vierge supprime. Journal d'audit conserve.")
     return redirect("assets:equipment_list")
+
+
+def equipment_retention(request, pk, action):
+    from django.db import transaction
+
+    if settings.DEPLOYMENT_MODE != "onprem":
+        raise Http404
+    with transaction.atomic():
+        equipment = get_object_or_404(Equipment.objects.select_for_update(), pk=pk)
+        now = timezone.now()
+        if equipment.status != Equipment.Status.RETIRED:
+            messages.error(request, _("Réformez le matériel avant de programmer sa purge."))
+        elif action == "schedule_purge" and equipment.purge_at is None:
+            delay = request.POST.get("delay")
+            if delay not in {"365", "730"} or request.POST.get("confirmation", "").strip() != equipment.code:
+                messages.error(request, _("Choisissez une durée et saisissez le code du matériel pour confirmer."))
+            else:
+                equipment.purge_at = now + timedelta(days=int(delay))
+                equipment.save(update_fields=["purge_at"])
+                log_action(AuditLog.Action.UPDATE, request=request, obj=equipment,
+                           changes={"Purge programmée": ["", equipment.purge_at.isoformat()]})
+                messages.success(request, _("Purge du matériel programmée."))
+        elif action == "cancel_purge" and equipment.purge_at is not None and equipment.purge_at > now:
+            equipment.purge_at = None
+            equipment.save(update_fields=["purge_at"])
+            log_action(AuditLog.Action.UPDATE, request=request, obj=equipment,
+                       changes={"Purge programmée": ["", "Annulée"]})
+            messages.success(request, _("Purge du matériel annulée."))
+        else:
+            messages.error(request, _("Cette action ne correspond plus à l’état du matériel."))
+    return redirect(equipment.get_absolute_url())
 
 
 # --- Pièces jointes ----------------------------------------------------------------

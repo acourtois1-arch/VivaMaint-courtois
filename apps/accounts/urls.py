@@ -9,6 +9,7 @@ urlpatterns = [
     path("deconnexion/", views.LogoutView.as_view(), name="logout"),
     path("dossiers/", space_views.space_admin, name="space_admin"),
     path("dossiers/<int:pk>/", space_views.space_admin, name="space_edit"),
+    path("dossiers/<int:pk>/retention/<str:action>/", space_views.space_retention, name="space_retention"),
     path("dossiers/changer/", space_views.switch_space, name="space_switch"),
     path("profil/", views.ProfileView.as_view(), name="profile"),
     path("utilisateurs/", views.UserListView.as_view(), name="user_list"),

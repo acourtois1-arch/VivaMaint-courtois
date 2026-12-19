@@ -103,6 +103,8 @@ class UserUpdateForm(_UserBaseForm):
             if not cleaned.get("is_active", True):
                 raise ValidationError(_("Vous ne pouvez pas désactiver votre propre compte."))
             role = cleaned.get("role")
+            if self.instance.manages_spaces and role is not None and role.code != "admin":
+                raise ValidationError(_("Le propriétaire doit conserver le rôle Administrateur."))
             if role is not None and "settings.manage" not in role.capabilities:
                 raise ValidationError(_("Vous ne pouvez pas vous retirer le droit de gérer les utilisateurs."))
         return cleaned

@@ -20,6 +20,7 @@ def can_manage_spaces(user):
         settings.DEPLOYMENT_MODE == "onprem"
         and user is not None
         and user.is_authenticated
+        and user.manages_spaces
         and user.tenant_id is not None
         and user.tenant.is_active
         and user.role_id is not None
@@ -34,10 +35,14 @@ def available_spaces(owner):
     return spaces.select_related("tenant", "operator").order_by("-kind", "tenant__name")
 
 
+def accessible_spaces(owner):
+    return available_spaces(owner).filter(tenant__is_active=True, operator__is_active=True, purge_at__isnull=True)
+
+
 def operator_access_valid(user):
     space = ManagedSpace.objects.filter(operator=user).select_related("owner__role", "owner__tenant").first()
     return space is None or (
-        space.tenant_id == user.tenant_id and can_manage_spaces(space.owner)
+        space.tenant_id == user.tenant_id and space.purge_at is None and can_manage_spaces(space.owner)
     )
 
 
@@ -49,7 +54,7 @@ def workspace_login_owner(user):
 def workspace_actor(owner, code):
     if code == owner.tenant.code:
         return owner
-    space = available_spaces(owner).filter(tenant__code=code, tenant__is_active=True, operator__is_active=True).first()
+    space = accessible_spaces(owner).filter(tenant__code=code).first()
     return space.operator if space else None
 
 
@@ -61,7 +66,7 @@ def workspace_data(user):
     data["choices"] = [{"code": owner.tenant.code, "name": owner.tenant.name, "kind": "professional"}]
     data["choices"].extend(
         {"code": space.tenant.code, "name": space.tenant.name, "kind": space.kind}
-        for space in available_spaces(owner).filter(tenant__is_active=True, operator__is_active=True)
+        for space in accessible_spaces(owner)
     )
     return data
 

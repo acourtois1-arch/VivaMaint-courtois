@@ -37,6 +37,13 @@ class Tenant(models.Model):
         return self.name
 
 
+class PurgedFile(models.Model):
+    """Fichier à effacer du stockage après validation de la transaction de purge."""
+
+    name = models.CharField(max_length=500, unique=True)
+    is_directory = models.BooleanField(default=False)
+
+
 class TenantManager(models.Manager):
     """Manager par défaut : ne voit que les données de l'entreprise courante."""
 

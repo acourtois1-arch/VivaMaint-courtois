@@ -17,6 +17,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.utils import DatabaseError
 from django.utils import timezone
 
+from apps.core.retention import run_retention
+
 from .generate_preventive import run_for_all_tenants
 
 logger = logging.getLogger("easymaint")
@@ -83,6 +85,10 @@ class Command(BaseCommand):
                     self.stdout.write(f"{now:%d/%m/%Y %H:%M} · préventif : {total} OT créé(s).")
                 except Exception:
                     logger.exception("Échec de la génération du préventif")
+                try:
+                    run_retention(now)
+                except Exception:
+                    logger.exception("Échec des purges différées")
                 self.monthly_reports(now)
                 self.purge_notifications()
                 last_run = now.date()

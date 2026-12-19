@@ -101,6 +101,9 @@ class UserUpdateView(TenantUserMixin, UpdateView):
     template_name = "accounts/user_form.html"
     context_object_name = "managed_user"
 
+    def get_queryset(self):
+        return super().get_queryset().filter(Q(manages_spaces=False) | Q(pk=self.request.user.pk))
+
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "acting_user": self.request.user}
 
@@ -123,7 +126,8 @@ class UserSetPasswordView(TenantUserMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def get_user(self, pk):
-        return get_object_or_404(self.get_queryset(), pk=pk)
+        editable = self.get_queryset().filter(manages_spaces=False)
+        return get_object_or_404(editable, pk=pk)
 
     def get(self, request, pk):
         managed = self.get_user(pk)

@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load i18n %}
 {% block title %}{% translate "Administration des dossiers" %}{% endblock %}
 {% block content %}
-<div class="page-head"><h1>{% translate "Administration des dossiers" %}</h1></div>
+<div class="page-head"><div><h1>{% translate "Administration des dossiers" %}</h1><p class="sub">{% translate "Ouvre « Gérer les accès » sur le dossier voulu, puis crée un compte et choisis son rôle dans ce dossier." %}</p></div></div>
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card-em">
@@ -11,6 +11,7 @@
           <div><strong>{{ home.name }}</strong><div class="small muted">{% translate "Professionnel" %}</div></div>
           <form method="post" action="{% url 'accounts:space_switch' %}">
             {% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% translate "Ouvrir" %}</button>
+            <button class="btn btn-sm btn-outline-primary" name="manage_users" value="1">{% translate "Gérer les accès" %}</button>
           </form>
         </div>
         {% for space in spaces %}
@@ -35,6 +36,24 @@
         {% endfor %}
       </div>
     </div>
+    {% if trash %}
+    <section class="card-em mt-3">
+      <h2 class="h5">{% translate "Corbeille des dossiers clients" %}</h2>
+      <ul class="list-group list-group-flush">
+        {% for space in trash %}
+        <li class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><strong>{{ space.tenant.name }}</strong><div class="small muted">{% blocktranslate with date=space.purge_at|date:"d/m/Y – H:i" %}Purge à partir du {{ date }}{% endblocktranslate %}</div></div>
+          {% if space.purge_at > now %}
+          <form method="post" action="{% url 'accounts:space_retention' space.pk 'restore' %}">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-primary">{% translate "Restaurer" %}</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
   </div>
   <div class="col-lg-5">
     <form method="post" class="card-em">
@@ -44,6 +63,21 @@
       <button class="btn btn-primary">{% translate "Enregistrer" %}</button>
       {% if editing %}<a class="btn btn-outline-secondary" href="{% url 'accounts:space_admin' %}">{% translate "Annuler" %}</a>{% endif %}
     </form>
+    {% if editing.kind == "client" %}
+    <form method="post" class="card-em mt-3" action="{% url 'accounts:space_retention' editing.pk 'trash' %}">
+      {% csrf_token %}
+      <h2 class="h5">{% translate "Mettre le dossier à la corbeille" %}</h2>
+      <p class="small muted">{% translate "Les accès sont coupés immédiatement. À l’échéance, le dossier et ses comptes, équipements, historiques, documents et stocks sont purgés." %}</p>
+      <label class="form-label" for="client-retention">{% translate "Durée de conservation" %}</label>
+      <select id="client-retention" name="delay" class="form-select mb-2">
+        <option value="60">{% translate "60 jours" %}</option>
+        <option value="30">{% translate "30 jours" %}</option>
+      </select>
+      <label class="form-label" for="client-confirmation">{% translate "Code à recopier" %}</label>
+      <input id="client-confirmation" class="form-control mb-2" name="confirmation" placeholder="{{ editing.tenant.code }}" required>
+      <button class="btn btn-outline-danger" data-confirm="{% translate 'Couper l’accès à ce dossier et programmer sa purge définitive ?' %}">{% translate "Mettre à la corbeille" %}</button>
+    </form>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

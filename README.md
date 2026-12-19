@@ -22,15 +22,33 @@ La rubrique **À propos** doit afficher **Courtois Terrain · version 0.7.0**.
 
 ## Dossiers Pro, Perso et Clients
 
-Le dossier professionnel conserve les données de l’installation existante. Dans le menu supérieur,
-l’administrateur peut ouvrir **Administration des dossiers**, créer un dossier personnel ou une fiche client,
-puis choisir **Gérer les accès** pour créer et rattacher les comptes au dossier sélectionné.
-Le rôle **Accès client** permet de consulter son matériel et de saisir un entretien dans **Maintenances réalisées**.
-Le matériel, les entretiens, le stock et les documents sont isolés par dossier.
+Le dossier professionnel conserve les données de l’installation existante. Le **propriétaire des dossiers**
+ouvre **Administration des dossiers** depuis le menu supérieur. Il peut basculer entre le dossier professionnel
+et les dossiers personnels et clients qu’il gère.
 
-Dans Android 0.7.0, l’administrateur peut changer de dossier depuis le bandeau supérieur après s’être connecté
+| Compte | Accès |
+| --- | --- |
+| Salarié créé dans le dossier professionnel | Le dossier professionnel, selon son rôle |
+| Autre administrateur du dossier professionnel | Administration du dossier professionnel |
+| Administrateur créé dans un dossier client | Administration du dossier de ce client |
+| Compte avec le rôle **Accès client** | Consultation du matériel et saisie d’entretiens dans son dossier |
+
+Pour créer un compte, choisissez **Gérer les accès** sur la ligne du dossier concerné. Dans **Rôles et droits**,
+les cases définissent les actions autorisées pour chaque rôle dans le dossier ouvert.
+
+Dans Android 0.7.0, le propriétaire peut changer de dossier depuis le bandeau supérieur après s’être connecté
 et avoir synchronisé le profil. Le mot de passe confirme le changement. Les saisies en attente doivent être
 synchronisées et les brouillons VGP terminés avant la bascule.
+
+### Purges différées
+
+- **Dossier client**. Dans **Administration des dossiers → Modifier**, placez le dossier à la corbeille pour 30 ou 60 jours.
+  Les accès sont coupés immédiatement. Le propriétaire peut restaurer le dossier pendant ce délai.
+- **Matériel réformé**. Dans **Administration du matériel**, programmez la purge à 365 ou 730 jours.
+  La remise en service ou l’annulation de la programmation conserve l’historique.
+  Une fois la purge exécutée, le journal du magasin conserve les mouvements de stock.
+- Le service Docker `scheduler` traite les échéances quotidiennement. Les sauvegardes et les copies hors ligne
+  suivent leur propre durée de conservation.
 
 ## Projet d’origine
 
