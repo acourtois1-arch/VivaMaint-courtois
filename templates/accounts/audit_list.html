@@ -1,8 +1,14 @@
 {% extends "base.html" %}{% load i18n %}
 {% block title %}{% translate "Journal d'activité" %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{% translate "Journal d'activité" %}</h1><p class="sub">{% translate "Connexions et modifications, conservées sans possibilité d'effacement." %}</p></div></div>
+<div class="page-head"><div><h1>{% translate "Journal d'activité" %}</h1><p class="sub">{% if view_folder %}{% translate "Activité du dossier ouvert." %}{% else %}{% translate "Vos connexions et modifications dans le dossier ouvert." %}{% endif %}</p></div></div>
 <form class="d-flex flex-wrap gap-2 mb-3" method="get">
+  {% if can_view_folder %}
+  <select class="form-select" style="max-width:220px" name="scope" aria-label="{% translate 'Périmètre du journal' %}" data-autosubmit>
+    <option value="">{% translate "Mon activité" %}</option>
+    <option value="folder"{% if view_folder %} selected{% endif %}>{% translate "Tout le dossier" %}</option>
+  </select>
+  {% endif %}
   <input class="form-control" style="max-width:320px" type="search" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Utilisateur ou objet…' %}" aria-label="{% translate 'Filtrer' %}">
   <select class="form-select" style="max-width:220px" name="action" aria-label="{% translate 'Action' %}" data-autosubmit>
     <option value="">{% translate "Toutes les actions" %}</option>

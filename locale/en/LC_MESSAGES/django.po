@@ -10308,3 +10308,24 @@ msgstr "Equipment purge canceled."
 
 msgid "Cette action ne correspond plus à l’état du matériel."
 msgstr "This action no longer matches the state of the equipment."
+
+msgid "Activité du dossier ouvert."
+msgstr "Activity in the current folder."
+
+msgid "Vos connexions et modifications dans le dossier ouvert."
+msgstr "Your sign-ins and changes in the current folder."
+
+msgid "Périmètre du journal"
+msgstr "Activity log scope"
+
+msgid "Mon activité"
+msgstr "My activity"
+
+msgid "Tout le dossier"
+msgstr "Entire folder"
+
+msgid "Mes modifications récentes du patrimoine"
+msgstr "My recent asset changes"
+
+msgid "Vos modifications sur cet équipement."
+msgstr "Your changes to this equipment."

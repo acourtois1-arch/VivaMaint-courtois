@@ -4,7 +4,7 @@ import logging
 from django.conf import settings
 from django.core.files import File
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -92,6 +92,14 @@ def form_changes(form):
             before_label, after_label = before, form.cleaned_data.get(name)
         changes[str(field.label or name)] = [_display(before_label), _display(after_label)]
     return changes
+
+
+def visible_activity(user, *, whole_folder=False):
+    """Les traces personnelles restent dans le dossier du compte actif."""
+    entries = AuditLog.objects.filter(tenant_id=user.tenant_id).select_related("user")
+    if whole_folder:
+        return entries.filter(Q(user__tenant_id=user.tenant_id) | Q(user__isnull=True))
+    return entries.filter(user_id=user.pk)
 
 
 def log_action(action, *, user=None, request=None, obj=None, changes=None, username=""):

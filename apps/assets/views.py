@@ -29,7 +29,7 @@ from django.views.generic import (
 from apps.accounts.permissions import CapabilityRequiredMixin, require_capability
 from apps.core.mixins import AuditedFormMixin
 from apps.core.models import Attachment, AuditLog
-from apps.core.services import form_changes, log_action
+from apps.core.services import form_changes, log_action, visible_activity
 
 from . import selectors
 from .forms import (
@@ -272,9 +272,9 @@ class EquipmentDetailView(CapabilityRequiredMixin, DetailView):
                 Q(kind=EquipmentControl.Kind.VGP) | ~Q(report_pdf=""),
             )
         elif tab == "historique":
-            context["history"] = AuditLog.objects.filter(
-                tenant=self.request.tenant, object_type=Equipment._meta.label, object_id=str(equipment.pk),
-            ).select_related("user")[:100]
+            context["history"] = visible_activity(self.request.user).filter(
+                object_type=Equipment._meta.label, object_id=str(equipment.pk),
+            )[:100]
         return context
 
 

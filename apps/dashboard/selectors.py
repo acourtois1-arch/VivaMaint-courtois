@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.assets.models import Equipment, Location, Meter
 from apps.core.models import AuditLog
+from apps.core.services import visible_activity
 
 STALE_METER_DAYS = 30
 
@@ -82,9 +83,9 @@ def broken_equipment(limit=6):
     )
 
 
-def recent_changes(tenant, limit=8):
+def recent_changes(user, limit=8):
     labels = [Equipment._meta.label, Location._meta.label, Meter._meta.label]
     return list(
-        AuditLog.objects.filter(tenant=tenant, object_type__in=labels)
-        .exclude(action=AuditLog.Action.EXPORT).select_related("user")[:limit]
+        visible_activity(user).filter(object_type__in=labels)
+        .exclude(action=AuditLog.Action.EXPORT)[:limit]
     )

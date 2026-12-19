@@ -143,7 +143,7 @@ def _stale(request):
 
 
 def _recent(request):
-    return {"recent_changes": selectors.recent_changes(request.tenant)}
+    return {"recent_changes": selectors.recent_changes(request.user)}
 
 
 BLOCKS = [
@@ -162,7 +162,7 @@ BLOCKS = [
     (Block("fleet_chart", _("Équipements par unité et par état"), "assets.view", "dashboard/blocks/fleet_chart.html", chart=True), _fleet_chart),
     (Block("broken", _("Équipements en panne"), "assets.view", "dashboard/blocks/broken.html"), _broken),
     (Block("stale_meters", _("Compteurs sans relevé récent"), "assets.view", "dashboard/blocks/stale_meters.html"), _stale),
-    (Block("recent_changes", _("Dernières modifications du patrimoine"), "assets.view", "dashboard/blocks/recent_changes.html"), _recent),
+    (Block("recent_changes", _("Mes modifications récentes du patrimoine"), "assets.view", "dashboard/blocks/recent_changes.html"), _recent),
 ]
 REGISTRY = {block.key: (block, provider) for block, provider in BLOCKS}
 

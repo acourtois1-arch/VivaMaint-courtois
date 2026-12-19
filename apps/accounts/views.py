@@ -13,11 +13,12 @@ from django.views import View
 from django.views.generic import CreateView, ListView, UpdateView
 
 from apps.core.models import AuditLog
-from apps.core.services import form_changes, log_action
+from apps.core.services import form_changes, log_action, visible_activity
 
 from .forms import LoginForm, RoleForm, UserCreateForm, UserUpdateForm
 from .models import Role, User
 from .permissions import CapabilityRequiredMixin
+from .spaces import can_manage_spaces
 
 
 class LoginView(auth_views.LoginView):
@@ -220,7 +221,9 @@ class AuditListView(CapabilityRequiredMixin, ListView):
     paginate_by = 50
 
     def get_queryset(self):
-        queryset = AuditLog.objects.filter(tenant=self.request.tenant).select_related("user")
+        self.can_view_folder = can_manage_spaces(self.request.account_user)
+        self.view_folder = self.can_view_folder and self.request.GET.get("scope") == "folder"
+        queryset = visible_activity(self.request.user, whole_folder=self.view_folder)
         action = self.request.GET.get("action")
         if action in AuditLog.Action.values:
             queryset = queryset.filter(action=action)
@@ -232,4 +235,9 @@ class AuditListView(CapabilityRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["actions"] = AuditLog.Action.choices
+        context["can_view_folder"] = self.can_view_folder
+        context["view_folder"] = self.view_folder
+        params = self.request.GET.copy()
+        params.pop("page", None)
+        context["extra_query"] = params.urlencode()
         return context
