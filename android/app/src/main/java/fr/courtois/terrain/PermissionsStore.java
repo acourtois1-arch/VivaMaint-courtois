@@ -18,6 +18,8 @@ public final class PermissionsStore {
                 .putBoolean("maintenance_record",caps.optBoolean("maintenance_record",false))
                 .putBoolean("assets_view",caps.optBoolean("assets_view",false))
                 .putBoolean("assets_manage",caps.optBoolean("assets_manage",true))
+                .putBoolean("meters_record", caps.optBoolean("meters_record", true))
+                .putBoolean("requests_create", caps.optBoolean("requests_create", true))
                 .apply();
     }
     public static JSONObject workspace(Context context) {
@@ -37,6 +39,7 @@ public final class PermissionsStore {
     public static void clear(Context context){
         context.getSharedPreferences("terrain",Context.MODE_PRIVATE).edit()
                 .remove("workspace").remove("inventory_view").remove("inventory_manage").remove("stock_move")
-                .remove("maintenance_record").remove("assets_view").remove("assets_manage").apply();
+                .remove("maintenance_record").remove("assets_view").remove("assets_manage")
+                .remove("meters_record").remove("requests_create").apply();
     }
 }

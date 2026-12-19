@@ -218,6 +218,7 @@ public class MainActivity extends AppCompatActivity {
                     checkWorkspaceSwitch();
                     db.clearCache();
                     clearPrivateDocuments();
+                    PermissionsStore.clear(this);
                     SecureToken.save(this, token);
                     PermissionsStore.save(this, result);
                     getSharedPreferences("terrain", MODE_PRIVATE).edit().remove("last_sync").apply();
@@ -575,8 +576,9 @@ public class MainActivity extends AppCompatActivity {
         GridLayout action=grid();
         if(PermissionsStore.can(this,"maintenance_record"))
             tile(action,"🔧","Maintenance","Vidange, filtre, piece...",()->maintenance(eq),true);
-        tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
-        if(meters!=null && meters.length()>0)
+        if (PermissionsStore.can(this, "requests_create"))
+            tile(action,"⚠","Déclarer une panne","Demande d'intervention",()->request(eq),false);
+        if (meters != null && meters.length() > 0 && PermissionsStore.can(this, "meters_record"))
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
         if (PermissionsStore.can(this, "assets_manage")) {
             tile(action,"✓","Réaliser une VGP","Grille et brouillon hors connexion",()->startVgp(eq),false);

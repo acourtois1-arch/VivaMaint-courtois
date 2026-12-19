@@ -324,6 +324,8 @@ def _mobile_permissions(user):
         "inventory_view": user.has_capability("inventory.view"),
         "assets_view": user.has_capability("assets.view"),
         "assets_manage": user.has_capability("assets.manage"),
+        "meters_record": user.has_capability("meters.record"),
+        "requests_create": user.has_capability("requests.create"),
     }
 
 
