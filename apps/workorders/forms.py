@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.assets.forms import DateInput, DateTimeInput
-from apps.assets.models import Equipment
+from apps.assets.models import Equipment, EquipmentMaintenance
 from apps.workforce.models import Contractor, Team, Technician
 
 from .models import ChecklistItem, Expense, FailureCode, PartUsage, Priority, WorkOrder
@@ -18,6 +18,25 @@ class EquipmentChoiceField(forms.ModelChoiceField):
 
 def _active_equipment():
     return Equipment.objects.exclude(status=Equipment.Status.RETIRED).order_by("code")
+
+
+class QuickMaintenanceForm(forms.ModelForm):
+    equipment = EquipmentChoiceField(queryset=Equipment.objects.none(), label=_("Équipement"))
+
+    class Meta:
+        model = EquipmentMaintenance
+        fields = ["equipment", "kind", "performed_on", "description", "meter_value"]
+        widgets = {"performed_on": DateInput(), "description": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["equipment"].queryset = _active_equipment()
+
+    def clean_description(self):
+        description = self.cleaned_data["description"].strip()
+        if len(description) > 5000:
+            raise forms.ValidationError(_("La description dépasse 5 000 caractères."))
+        return description
 
 
 class WorkRequestForm(forms.Form):

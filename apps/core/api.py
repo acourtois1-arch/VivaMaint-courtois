@@ -3,6 +3,8 @@ from django.conf import settings
 from django.utils.translation import gettext
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
+from apps.accounts.spaces import operator_access_valid
+
 from .middleware import subdomain_of
 from .tenancy import reset_current_tenant, set_current_tenant
 
@@ -21,7 +23,7 @@ class TenantAPIMixin:
         user = request.user
         tenant = getattr(user, "tenant", None) if user and user.is_authenticated else None
         if tenant is not None:
-            if not tenant.is_active:
+            if not tenant.is_active or not operator_access_valid(user):
                 raise AuthenticationFailed(gettext("Entreprise désactivée."))
             if settings.DEPLOYMENT_MODE == "saas":
                 sub = subdomain_of(request.get_host())

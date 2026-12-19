@@ -15,7 +15,7 @@ from .tenancy import get_current_tenant
 
 
 class Tenant(models.Model):
-    """Une entreprise cliente. En installation locale, il n'y en a qu'une."""
+    """Entreprise ou dossier isolé dans la base."""
 
     name = models.CharField(_("raison sociale"), max_length=200)
     code = models.SlugField(

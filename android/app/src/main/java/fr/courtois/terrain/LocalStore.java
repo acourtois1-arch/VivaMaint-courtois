@@ -295,8 +295,37 @@ public final class LocalStore extends SQLiteOpenHelper {
         ContentValues cv=new ContentValues();cv.put("last_error",reason);
         getWritableDatabase().update("pending",cv,"uuid=?",new String[]{uuid});
     }
+    public synchronized void clearInventory() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (String table : new String[]{"items", "barcodes", "warehouses", "movements"}) {
+                db.delete(table, null, null);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public synchronized boolean hasVgpDrafts() {
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM metadata WHERE name GLOB 'vgp_draft_*' LIMIT 1", null)) {
+            return cursor.moveToFirst();
+        }
+    }
+
     public synchronized void clearCache(){
         SQLiteDatabase db=getWritableDatabase();
-        for(String table:new String[]{"equipment","items","barcodes","warehouses","controls","movements","metadata","maintenance"})db.delete(table,null,null);
+        db.beginTransaction();
+        try {
+            for (String table : new String[]{"equipment", "items", "barcodes", "warehouses", "controls",
+                    "movements", "metadata", "maintenance"}) {
+                db.delete(table, null, null);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 }

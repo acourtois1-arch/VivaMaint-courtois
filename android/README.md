@@ -1,4 +1,4 @@
-# Courtois Terrain - Android 0.6.0
+# Courtois Terrain - Android 0.7.0
 
 ## Installation et mises à jour
 
@@ -35,7 +35,7 @@ Tenez le téléphone à la verticale et cadrez le code-barres à l’horizontale
 - Une fois telecharge, le fichier et son index sont disponibles hors connexion. Un fichier non telecharge n'est pas disponible sans reseau.
 - Les documents restent dans l'espace prive de l'application ; ils sont effaces en changeant de serveur ou en se deconnectant.
 - Les fichiers du serveur ne sont jamais exposes via des liens media publics : les endpoints doivent etre accessibles en HTTPS avec le jeton personnel.
-- Version serveur recommandée : Courtois Terrain 0.6.0, branche `release/0.6.0` (API `/api/v1/mobile/equipements/<id>/documents/`).
+- Version serveur recommandée : Courtois Terrain 0.7.0, branche `release/0.7.0` (API `/api/v1/mobile/equipements/<id>/documents/`).
 
 
 

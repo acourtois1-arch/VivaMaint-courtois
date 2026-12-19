@@ -1,9 +1,10 @@
 from django.urls import path
 
-from .api import MobileLoginView, MobileLogoutView, MobileOperationView, MobileControlPDFView, MobileVGPTemplatesView, MobileMaintenanceHistoryView, MobileProfileView, MobileEquipmentDocumentsView, MobileEquipmentDocumentFileView
+from .api import MobileLoginView, MobileLogoutView, MobileOperationView, MobileControlPDFView, MobileVGPTemplatesView, MobileMaintenanceHistoryView, MobileProfileView, MobileEquipmentDocumentsView, MobileEquipmentDocumentFileView, MobileWorkspaceSwitchView
 
 urlpatterns = [
     path("mobile/login/", MobileLoginView.as_view(), name="api-mobile-login"),
+    path("mobile/dossiers/changer/", MobileWorkspaceSwitchView.as_view(), name="api-mobile-space-switch"),
     path("mobile/profile/", MobileProfileView.as_view(), name="api-mobile-profile"),
     path("mobile/logout/", MobileLogoutView.as_view(), name="api-mobile-logout"),
     path("mobile/operations/", MobileOperationView.as_view(), name="api-mobile-operations"),

@@ -31,8 +31,11 @@ class TenantMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        from apps.accounts.spaces import SESSION_KEY, available_spaces
+
         tenant = None
         user = getattr(request, "user", None)
+        request.account_user = user
         if user is not None and user.is_authenticated:
             tenant = user.tenant
             if tenant is not None and not tenant.is_active:
@@ -42,6 +45,17 @@ class TenantMiddleware:
                 sub = subdomain_of(request.get_host())
                 if sub is not None and sub != tenant.code:
                     return render(request, "errors/403.html", status=403)
+            if settings.DEPLOYMENT_MODE == "onprem" and SESSION_KEY in request.session:
+                space = available_spaces(user).filter(
+                    pk=request.session[SESSION_KEY], tenant__is_active=True, operator__is_active=True,
+                ).first()
+                if space is not None:
+                    user, tenant = space.operator, space.tenant
+                    request.user = user
+                else:
+                    request.session.pop(SESSION_KEY, None)
+                    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+                        return render(request, "errors/403.html", status=403)
         request.tenant = tenant
         token = set_current_tenant(tenant)
         user_token = set_current_user(user if tenant is not None else None)

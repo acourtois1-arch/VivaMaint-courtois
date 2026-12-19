@@ -10,6 +10,7 @@ urlpatterns = [
     path("demandes/<int:pk>/", views.RequestDetailView.as_view(), name="request_detail"),
     path("demandes/<int:pk>/<str:decision>/", views.request_decide, name="request_decide"),
     path("ot/", views.WorkOrderListView.as_view(), name="wo_list"),
+    path("maintenance/nouvelle/", views.QuickMaintenanceCreateView.as_view(), name="quick_maintenance_create"),
     path("maintenance/", views.QuickMaintenanceListView.as_view(), name="quick_maintenance"),
     path("corrections/", views.correction_list, name="correction_list"),
     path("corrections/<str:kind>/<int:pk>/", views.correction_apply, name="correction_apply"),

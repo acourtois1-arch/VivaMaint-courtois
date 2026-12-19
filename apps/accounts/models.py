@@ -90,3 +90,19 @@ class User(AbstractUser):
     def initials(self):
         parts = [self.first_name[:1], self.last_name[:1]]
         return ("".join(parts) or self.username[:2]).upper()
+
+
+class ManagedSpace(models.Model):
+    """Espace isolé administré par un compte de l'entreprise principale."""
+
+    class Kind(models.TextChoices):
+        PERSONAL = "personal", _("Personnel")
+        CLIENT = "client", _("Client")
+
+    tenant = models.OneToOneField(Tenant, on_delete=models.PROTECT, related_name="managed_space")
+    owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name="managed_spaces")
+    operator = models.OneToOneField(User, on_delete=models.PROTECT, related_name="space_operator")
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    contact = models.CharField(max_length=160, blank=True)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=30, blank=True)

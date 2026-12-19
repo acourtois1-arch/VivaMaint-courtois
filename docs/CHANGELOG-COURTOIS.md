@@ -1,5 +1,12 @@
 # Courtois GMAO / Courtois Terrain
 
+## 0.7.0 — Dossiers Pro, Perso et Clients
+
+- Administration des dossiers et des comptes, avec séparation des équipements, entretiens, stocks et documents.
+- Sélecteur de dossier dans le bandeau web et Android. Les comptes clients restent dans leur dossier.
+- Nouveau formulaire web pour saisir un entretien, et droit dédié dans les rôles.
+- Migration Django 0004 de l’application accounts. Les données existantes restent dans le dossier professionnel.
+
 ## 0.6.0 — Courtois Terrain
 
 - Le web et Android portent le nom **Courtois Terrain** et affichent la version 0.6.0.

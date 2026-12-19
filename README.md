@@ -4,9 +4,9 @@
 
 Courtois Terrain réunit une GMAO web auto-hébergée et une application Android pour le suivi du parc matériel, des interventions, des contrôles CT/VGP et du stock de pièces. L’application Android permet de saisir sur le terrain hors connexion et de synchroniser ensuite avec le serveur.
 
-## Version 0.6.0
+## Version 0.7.0
 
-- **Web** — version de production et mise à jour Docker sur la branche [`release/0.6.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.6.0).
+- **Web** — version de production et mise à jour Docker sur la branche [`release/0.7.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.7.0).
 - **Android** — scan en mode portrait, APK à signer avec la clé Courtois et bundle AAB pour Play Console. [Guide Android](android/README.md)
 - [Historique des versions](docs/CHANGELOG-COURTOIS.md)
 
@@ -14,11 +14,23 @@ Pour une installation Git existante, depuis le dossier Docker actuel, passer sur
 
 ```bash
 git fetch origin
-git switch release/0.6.0
+git switch release/0.7.0
 sh scripts/update.sh
 ```
 
-La rubrique **À propos** doit afficher **Courtois Terrain · version 0.6.0**.
+La rubrique **À propos** doit afficher **Courtois Terrain · version 0.7.0**.
+
+## Dossiers Pro, Perso et Clients
+
+Le dossier professionnel conserve les données de l’installation existante. Dans le menu supérieur,
+l’administrateur peut ouvrir **Administration des dossiers**, créer un dossier personnel ou une fiche client,
+puis choisir **Gérer les accès** pour créer et rattacher les comptes au dossier sélectionné.
+Le rôle **Accès client** permet de consulter son matériel et de saisir un entretien dans **Maintenances réalisées**.
+Le matériel, les entretiens, le stock et les documents sont isolés par dossier.
+
+Dans Android 0.7.0, l’administrateur peut changer de dossier depuis le bandeau supérieur après s’être connecté
+et avoir synchronisé le profil. Le mot de passe confirme le changement. Les saisies en attente doivent être
+synchronisées et les brouillons VGP terminés avant la bascule.
 
 ## Projet d’origine
 

@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 from apps.core.models import AuditLog
 from apps.core.services import log_action
 
-from .models import Equipment, Meter, MeterReading
+from .models import Equipment, EquipmentMaintenance, Meter, MeterReading
 
 
 @transaction.atomic
@@ -71,3 +71,24 @@ def change_status(equipment, new_status, *, request=None):
         changes={str(_("État")): [str(before), str(equipment.get_status_display())]},
     )
     return equipment
+
+
+@transaction.atomic
+def record_maintenance(*, user, equipment, kind, performed_on, description, meter_value=None,
+                       item=None, warehouse=None, quantity=None):
+    """Enregistre un entretien et, si demandé, une sortie du stock du même dossier."""
+    movement = None
+    if item is not None:
+        from apps.inventory.services import issue
+
+        movement = issue(item=item, warehouse=warehouse, quantity=quantity, user=user,
+                         equipment=equipment, reason="Maintenance : " + description[:220])
+    entry = EquipmentMaintenance(
+        equipment=equipment, kind=kind, performed_on=performed_on, description=description.strip(),
+        meter_value=meter_value, item=item, quantity=quantity, stock_movement=movement,
+        technician_name=user.get_full_name() or user.username, created_by=user,
+    )
+    entry.full_clean()
+    entry.save()
+    log_action(AuditLog.Action.CREATE, user=user, obj=entry)
+    return entry

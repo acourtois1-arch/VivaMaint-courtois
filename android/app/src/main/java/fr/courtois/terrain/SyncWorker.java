@@ -17,8 +17,16 @@ import java.util.concurrent.TimeUnit;
 
 /** Envoie la file locale avec des UUID stables, puis rafraichit le catalogue. */
 public final class SyncWorker extends Worker {
+    static final Object SESSION_LOCK = new Object();
+
     public SyncWorker(@NonNull Context context,@NonNull WorkerParameters parameters){super(context,parameters);}
-    @NonNull @Override public Result doWork(){
+    @NonNull @Override public Result doWork() {
+        synchronized (SESSION_LOCK) {
+            return syncSession();
+        }
+    }
+
+    private Result syncSession() {
         Context context=getApplicationContext();
         if(SecureToken.read(context).isEmpty())return Result.success();
         LocalStore db=new LocalStore(context);
@@ -47,15 +55,18 @@ public final class SyncWorker extends Worker {
                     return Result.retry();
                 }
             }
+            JSONObject profile = ApiClient.getObject(context, "/api/v1/mobile/profile/");
+            JSONObject permissions = profile.getJSONObject("permissions");
+            boolean inventory = permissions.optBoolean("inventory_view", true);
             List<JSONObject> equipment=ApiClient.all(context,"/api/v1/equipements/");
-            List<JSONObject> items=ApiClient.all(context,"/api/v1/mobile/articles/");
-            List<JSONObject> warehouses=ApiClient.all(context,"/api/v1/mobile/magasins/");
+            List<JSONObject> items = inventory ? ApiClient.all(context, "/api/v1/mobile/articles/") : java.util.Collections.emptyList();
+            List<JSONObject> warehouses = inventory ? ApiClient.all(context, "/api/v1/mobile/magasins/") : java.util.Collections.emptyList();
             List<JSONObject> controls=ApiClient.all(context,"/api/v1/controles/");
-            List<JSONObject> movements=ApiClient.all(context,"/api/v1/mobile/mouvements/");
+            List<JSONObject> movements = inventory ? ApiClient.all(context, "/api/v1/mobile/mouvements/") : java.util.Collections.emptyList();
             JSONObject templates=ApiClient.getObject(context,"/api/v1/mobile/vgp-templates/");
             List<JSONObject> maintenance=ApiClient.all(context,"/api/v1/mobile/maintenance/");
-            JSONObject profile=ApiClient.getObject(context,"/api/v1/mobile/profile/");
             db.putEquipment(equipment);
+            if (!inventory) db.clearInventory();
             db.putItems(items);
             db.putWarehouses(warehouses);
             db.putControls(controls);

@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Administration des dossiers" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "Administration des dossiers" %}</h1></div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-em">
+      <h2 class="h5">{% translate "Dossiers consultables" %}</h2>
+      <div class="list-group list-group-flush">
+        <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><strong>{{ home.name }}</strong><div class="small muted">{% translate "Professionnel" %}</div></div>
+          <form method="post" action="{% url 'accounts:space_switch' %}">
+            {% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% translate "Ouvrir" %}</button>
+          </form>
+        </div>
+        {% for space in spaces %}
+        <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <strong>{{ space.tenant.name }}</strong>
+            <div class="small muted">{{ space.get_kind_display }} · {{ space.tenant.code }}{% if not space.tenant.is_active %} · {% translate "Dossier désactivé" %}{% endif %}</div>
+            {% if space.contact %}<div class="small">{{ space.contact }}</div>{% endif %}
+            {% if space.email or space.phone %}<div class="small">{{ space.email }} {{ space.phone }}</div>{% endif %}
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'accounts:space_edit' space.pk %}">{% translate "Modifier" %}</a>
+            {% if space.tenant.is_active and space.operator.is_active %}
+            <form method="post" action="{% url 'accounts:space_switch' %}">
+              {% csrf_token %}<input type="hidden" name="space" value="{{ space.pk }}">
+              <button class="btn btn-sm btn-outline-primary">{% translate "Ouvrir" %}</button>
+              <button class="btn btn-sm btn-outline-primary" name="manage_users" value="1">{% translate "Gérer les accès" %}</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <form method="post" class="card-em">
+      {% csrf_token %}
+      <h2 class="h5">{% if editing %}{% translate "Modifier le dossier" %}{% else %}{% translate "Nouveau dossier" %}{% endif %}</h2>
+      {% include "partials/_form.html" %}
+      <button class="btn btn-primary">{% translate "Enregistrer" %}</button>
+      {% if editing %}<a class="btn btn-outline-secondary" href="{% url 'accounts:space_admin' %}">{% translate "Annuler" %}</a>{% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

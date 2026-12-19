@@ -2,8 +2,8 @@
 
 [Français](README.md) | **English**
 
-**Courtois Terrain 0.6.0** is available on [`release/0.6.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.6.0).
-See the [Courtois installation instructions](README.md#version-060).
+**Courtois Terrain 0.7.0** is available on [`release/0.7.0`](https://github.com/acourtois1-arch/VivaMaint-courtois/tree/release/0.7.0).
+See the [Courtois installation instructions](README.md#version-070).
 
 *"The functional power of a professional CMMS, with the ease of use of a modern application."*
 

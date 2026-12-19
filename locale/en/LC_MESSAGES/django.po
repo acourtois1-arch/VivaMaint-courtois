@@ -10142,3 +10142,66 @@ msgstr "Reports are also available on the Documents tab."
 
 msgid "Rapports de contrôle"
 msgstr "Inspection reports"
+
+msgid "Personnel"
+msgstr "Personal"
+
+msgid "Client"
+msgstr "Customer"
+
+msgid "Accès client"
+msgstr "Customer access"
+
+msgid "Nom du dossier"
+msgstr "Workspace name"
+
+msgid "Code du dossier"
+msgstr "Workspace code"
+
+msgid "Type de dossier"
+msgstr "Workspace type"
+
+msgid "Contact principal"
+msgstr "Primary contact"
+
+msgid "Dossier actif"
+msgstr "Active workspace"
+
+msgid "Ce code de dossier est déjà utilisé."
+msgstr "This workspace code is already in use."
+
+msgid "Dossier enregistré."
+msgstr "Workspace saved."
+
+msgid "Administration des dossiers"
+msgstr "Workspace administration"
+
+msgid "Dossiers consultables"
+msgstr "Accessible workspaces"
+
+msgid "Professionnel"
+msgstr "Business"
+
+msgid "Dossier désactivé"
+msgstr "Disabled workspace"
+
+msgid "Gérer les accès"
+msgstr "Manage access"
+
+msgid "Nouveau dossier"
+msgstr "New workspace"
+
+msgid "Modifier le dossier"
+msgstr "Edit workspace"
+
+msgid "Saisir les entretiens réalisés"
+msgstr "Record completed maintenance"
+
+msgid "La description dépasse 5 000 caractères."
+msgstr "The description exceeds 5,000 characters."
+
+msgid "Entretien enregistré."
+msgstr "Maintenance saved."
+
+msgid "Nouvel entretien"
+msgstr "New maintenance entry"

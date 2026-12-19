@@ -22,11 +22,13 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.capabilities import MAINTENANCE_WRITE_CAPABILITIES, can_record_maintenance
 from apps.accounts.forms import LoginForm
+from apps.accounts.spaces import workspace_actor, workspace_data, workspace_login_owner
 from rest_framework.authtoken.models import Token
 from apps.assets.models import Equipment, EquipmentControl, EquipmentMaintenance, Meter
 from apps.assets.vgp_checklists import TEMPLATES, validate_checklist
-from apps.assets.services import record_reading
+from apps.assets.services import record_maintenance, record_reading
 from apps.core.api import TenantAPIMixin
 from apps.core.models import AuditLog
 from apps.core.services import log_action
@@ -43,7 +45,7 @@ COMMAND_CAPABILITIES = {
     "meter.record": "meters.record",
     "stock.issue": "stock.move",
     "stock.receive": "stock.move",
-    "maintenance.record": ("workorders.execute", "workorders.manage", "assets.manage"),
+    "maintenance.record": MAINTENANCE_WRITE_CAPABILITIES,
     "item.create": "inventory.manage",
     "item.update": "inventory.manage",
     "item.archive": "inventory.manage",
@@ -214,28 +216,19 @@ def _assert_fresh(item, expected):
 def _execute(kind, payload, user):
     if kind == "maintenance.record":
         equipment = get_object_or_404(Equipment, pk=payload["equipment_id"])
-        item = warehouse = movement = None
+        item = warehouse = None
         if "item_id" in payload:
             if not user.has_capability("stock.move"):
                 raise PermissionDenied("La sortie de stock exige le droit stock.move.")
             item = get_object_or_404(Item, pk=payload["item_id"], is_active=True)
             warehouse = get_object_or_404(Warehouse, pk=payload["warehouse_id"], is_active=True)
-            movement = stock_services.issue(
-                item=item, warehouse=warehouse, quantity=payload["quantity"],
-                user=user, equipment=equipment,
-                reason="Maintenance : "+payload["description"][:220],
-            )
-        entry = EquipmentMaintenance(
-            equipment=equipment, kind=payload["kind"], performed_on=payload["performed_on"],
-            description=payload["description"].strip(), meter_value=payload.get("meter_value"),
-            item=item, quantity=payload.get("quantity"), stock_movement=movement,
-            technician_name=user.get_full_name() or user.username, created_by=user,
+        entry = record_maintenance(
+            user=user, equipment=equipment, kind=payload["kind"], performed_on=payload["performed_on"],
+            description=payload["description"], meter_value=payload.get("meter_value"),
+            item=item, warehouse=warehouse, quantity=payload.get("quantity"),
         )
-        entry.full_clean()
-        entry.save()
-        log_action(AuditLog.Action.CREATE, user=user, obj=entry)
         return {"object": "maintenance", "id": entry.pk, "equipment_id": equipment.pk,
-                "stock_movement_id": movement.pk if movement else None}
+                "stock_movement_id": entry.stock_movement_id}
 
     if kind in {"item.create", "item.update", "item.archive"}:
         if kind == "item.create":
@@ -327,9 +320,10 @@ def _mobile_permissions(user):
     return {
         "inventory_manage": user.has_capability("inventory.manage"),
         "stock_move": user.has_capability("stock.move"),
-        "maintenance_record": any(user.has_capability(cap) for cap in
-                                  ("workorders.execute", "workorders.manage", "assets.manage")),
+        "maintenance_record": can_record_maintenance(user),
+        "inventory_view": user.has_capability("inventory.view"),
         "assets_view": user.has_capability("assets.view"),
+        "assets_manage": user.has_capability("assets.manage"),
     }
 
 
@@ -342,11 +336,23 @@ class MobileProfileView(TenantAPIMixin, APIView):
         if not any(user.has_capability(name) for name in
                    ("assets.view", "inventory.view", "workorders.execute", "assets.manage")):
             return Response({"detail": "Droit insuffisant."}, status=status.HTTP_403_FORBIDDEN)
-        return Response({
-            "user": {"id": user.pk, "username": user.username,
-                     "first_name": user.first_name, "last_name": user.last_name},
-            "permissions": _mobile_permissions(user),
-        })
+        return Response(_mobile_user(user))
+
+
+def _mobile_user(user):
+    return {
+        "user": {"id": user.pk, "username": user.username,
+                 "first_name": user.first_name, "last_name": user.last_name},
+        "tenant": user.tenant.code,
+        "permissions": _mobile_permissions(user),
+        "workspace": workspace_data(user),
+    }
+
+
+def _mobile_session(request, user):
+    token, _ = Token.objects.get_or_create(user=user)
+    log_action(AuditLog.Action.LOGIN, request=request._request, user=user)
+    return Response({"token": token.key, **_mobile_user(user)})
 
 
 class MobileLoginView(APIView):
@@ -367,15 +373,28 @@ class MobileLoginView(APIView):
         user = form.get_user()
         if user.tenant_id is None or not user.is_active or not user.tenant.is_active:
             return Response({"detail": "Compte non autorise."}, status=status.HTTP_403_FORBIDDEN)
-        token, _ = Token.objects.get_or_create(user=user)
-        log_action(AuditLog.Action.LOGIN, request=request._request, user=user)
-        return Response({
-            "token": token.key,
-            "user": {"id": user.pk, "username": user.username,
-                     "first_name": user.first_name, "last_name": user.last_name},
-            "tenant": user.tenant.code,
-            "permissions": _mobile_permissions(user),
-        })
+        return _mobile_session(request, user)
+
+
+class MobileWorkspaceSwitchView(TenantAPIMixin, APIView):
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["post", "options"]
+
+    def post(self, request):
+        owner = workspace_login_owner(request.user)
+        code = request.data.get("code")
+        password = request.data.get("password")
+        if not isinstance(code, str) or not code or len(code) > 50 or not isinstance(password, str) or not password:
+            return Response({"detail": "Dossier et mot de passe requis."}, status=status.HTTP_400_BAD_REQUEST)
+        if owner.tenant_id is None:
+            raise PermissionDenied
+        form = LoginForm(request=request._request, data={"username": owner.username, "password": password})
+        if not form.is_valid() or form.get_user().pk != owner.pk:
+            return Response({"detail": "Mot de passe incorrect ou compte bloqué."}, status=status.HTTP_403_FORBIDDEN)
+        user = workspace_actor(owner, code)
+        if user is None:
+            raise PermissionDenied
+        return _mobile_session(request, user)
 
 
 class MobileLogoutView(TenantAPIMixin, APIView):

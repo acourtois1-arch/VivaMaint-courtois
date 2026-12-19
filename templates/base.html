@@ -42,6 +42,25 @@
   <div class="app-main">
     <header class="topbar">
       <button class="btn btn-outline-secondary btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="{% translate 'Ouvrir le menu' %}">{% icon "menu" %}</button>
+      {% if manages_spaces %}
+      <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle text-truncate" style="max-width:min(36vw, 14rem)" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          {{ tenant.name }}
+        </button>
+        <ul class="dropdown-menu">
+          <li><form method="post" action="{% url 'accounts:space_switch' %}">{% csrf_token %}
+            <button type="submit" class="dropdown-item{% if tenant.pk == home_space.pk %} active{% endif %}">{{ home_space.name }} · {% translate "Professionnel" %}</button>
+          </form></li>
+          {% for space in managed_spaces %}
+          <li><form method="post" action="{% url 'accounts:space_switch' %}">{% csrf_token %}
+            <button type="submit" class="dropdown-item{% if tenant.pk == space.tenant_id %} active{% endif %}" name="space" value="{{ space.pk }}">{{ space.tenant.name }} · {{ space.get_kind_display }}</button>
+          </form></li>
+          {% endfor %}
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="{% url 'accounts:space_admin' %}">{% translate "Administration des dossiers" %}</a></li>
+        </ul>
+      </div>
+      {% endif %}
       <form class="global-search" action="{% url 'core:search' %}" method="get" role="search">
         <label class="search-box">
           {% icon "search" %}

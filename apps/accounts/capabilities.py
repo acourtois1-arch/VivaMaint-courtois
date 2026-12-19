@@ -18,6 +18,7 @@ CAPABILITY_GROUPS = [
         ("meters.record", _("Saisir des relevés de compteurs")),
     ]),
     (_("Interventions"), [
+        ("maintenance.record", _("Saisir les entretiens réalisés")),
         ("requests.create", _("Déclarer une demande d'intervention")),
         ("requests.manage", _("Analyser et valider les demandes")),
         ("workorders.view", _("Consulter les ordres de travail")),
@@ -90,3 +91,10 @@ DEFAULT_ROLES = {
     }),
     "management": (_("Direction"), _READ_ALL | {"audit.view", "costs.manage", "purchasing.approve"}),
 }
+
+
+MAINTENANCE_WRITE_CAPABILITIES = ("maintenance.record", "workorders.execute", "workorders.manage", "assets.manage")
+
+
+def can_record_maintenance(user):
+    return any(user.has_capability(code) for code in MAINTENANCE_WRITE_CAPABILITIES)

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Nouvel entretien" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "Nouvel entretien" %}</h1></div>
+<form method="post" class="card-em" style="max-width:680px">
+  {% csrf_token %}
+  {% include "partials/_form.html" %}
+  <button class="btn btn-primary">{% translate "Enregistrer" %}</button>
+  <a class="btn btn-outline-secondary" href="{% url 'workorders:quick_maintenance' %}">{% translate "Annuler" %}</a>
+</form>
+{% endblock %}

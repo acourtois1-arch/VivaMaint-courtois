@@ -34,10 +34,10 @@ class ProfileView(LoginRequiredMixin, View):
     template_name = "accounts/profile.html"
 
     def get(self, request):
-        return render(request, self.template_name, {"form": PasswordChangeForm(request.user)})
+        return render(request, self.template_name, {"form": PasswordChangeForm(request.account_user)})
 
     def post(self, request):
-        form = PasswordChangeForm(request.user, request.POST)
+        form = PasswordChangeForm(request.account_user, request.POST)
         if form.is_valid():
             user = form.save()
             update_session_auth_hash(request, user)
@@ -54,7 +54,7 @@ class TenantUserMixin(CapabilityRequiredMixin):
 
     def get_queryset(self):
         # User n'est pas un modèle « multi-entreprise » par manager : on filtre explicitement.
-        return User.objects.filter(tenant=self.request.tenant).select_related("role")
+        return User.objects.filter(tenant=self.request.tenant, space_operator__isnull=True).select_related("role")
 
 
 class UserListView(TenantUserMixin, ListView):

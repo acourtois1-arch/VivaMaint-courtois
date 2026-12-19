@@ -176,6 +176,13 @@ public final class ApiClient {
         }
     }
 
+    public static JSONObject switchWorkspace(Context context, String code, String password) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("code", code);
+        body.put("password", password);
+        return (JSONObject) request(context, "/api/v1/mobile/dossiers/changer/", "POST", body, true);
+    }
+
     public static JSONObject getObject(Context context,String path)throws Exception{
         return (JSONObject)request(context,path,"GET",null,true);
     }

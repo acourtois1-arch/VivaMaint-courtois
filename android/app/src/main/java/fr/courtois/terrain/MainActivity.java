@@ -49,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private JSONObject selectedEquipment,selectedItem;
     private JSONObject stagedControl;
     private File cameraFile;
+    private static volatile boolean switchingWorkspace;
     private JSONObject editedArticle;
     private EditText[] activeArticleFields;
     private final ActivityResultLauncher<ScanOptions> articleBarcodeScanner = registerForActivityResult(
@@ -85,6 +86,11 @@ public class MainActivity extends AppCompatActivity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         db=new LocalStore(this);
+        if (switchingWorkspace) {
+            showWorkspaceProgress();
+            waitForWorkspaceSwitch();
+            return;
+        }
         showHome();
         if(!SecureToken.read(this).isEmpty())SyncWorker.schedule(this);
         if (b != null && b.containsKey("articleFields")) {
@@ -131,6 +137,107 @@ public class MainActivity extends AppCompatActivity {
         labels.addView(heading);banner.addView(labels);
         LinearLayout.LayoutParams bannerParams=new LinearLayout.LayoutParams(-1,-2);
         bannerParams.setMargins(0,0,0,20);body.addView(banner,bannerParams);
+        if (!switchingWorkspace && !SecureToken.read(this).isEmpty()) {
+            JSONObject workspace = PermissionsStore.workspace(this);
+            JSONObject current = workspace.optJSONObject("current");
+            JSONArray choices = workspace.optJSONArray("choices");
+            if (current != null) {
+                String name = current.optString("name");
+                if (choices != null && choices.length() > 1) {
+                    button("Dossier · " + name + " ▾", () -> chooseWorkspace(current, choices));
+                } else {
+                    label("Dossier · " + name);
+                }
+            }
+        }
+    }
+
+    private void chooseWorkspace(JSONObject current, JSONArray choices) {
+        List<JSONObject> targets = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < choices.length(); i++) {
+            JSONObject choice = choices.optJSONObject(i);
+            if (choice == null || choice.optString("code").equals(current.optString("code"))) continue;
+            targets.add(choice);
+            String kind = choice.optString("kind");
+            String category = "professional".equals(kind) ? "Pro" : "personal".equals(kind) ? "Perso" : "Client";
+            names.add(choice.optString("name") + " · " + category);
+        }
+        new AlertDialog.Builder(this).setTitle("Changer de dossier")
+                .setItems(names.toArray(new String[0]), (dialog, index) -> confirmWorkspace(targets.get(index)))
+                .setNegativeButton("Annuler", null).show();
+    }
+
+    private void confirmWorkspace(JSONObject target) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), 0, dp(20), 0);
+        EditText password = field(form, "Mot de passe Courtois Terrain", true);
+        new AlertDialog.Builder(this).setTitle("Ouvrir " + target.optString("name"))
+                .setView(form)
+                .setPositiveButton("Ouvrir", (dialog, which) -> changeWorkspace(
+                        target.optString("code"), password.getText().toString()))
+                .setNegativeButton("Annuler", null).show();
+    }
+
+    private void showWorkspaceProgress() {
+        page("Changement de dossier");
+        label("Connexion au dossier sélectionné…");
+    }
+
+    private void waitForWorkspaceSwitch() {
+        if (isFinishing() || isDestroyed()) return;
+        if (switchingWorkspace) {
+            body.postDelayed(this::waitForWorkspaceSwitch, 250);
+        } else {
+            showHome();
+        }
+    }
+
+    private void checkWorkspaceSwitch() {
+        if (db.count("pending") > 0) {
+            throw new IllegalStateException("Synchronisez les saisies en attente avant de changer de dossier.");
+        }
+        if (db.hasVgpDrafts()) {
+            throw new IllegalStateException("Terminez vos brouillons VGP avant de changer de dossier.");
+        }
+    }
+
+    private void changeWorkspace(String code, String password) {
+        if (switchingWorkspace) return;
+        switchingWorkspace = true;
+        showWorkspaceProgress();
+        executor.execute(() -> {
+            String error = null;
+            boolean changed = false;
+            try {
+                synchronized (SyncWorker.SESSION_LOCK) {
+                    checkWorkspaceSwitch();
+                    JSONObject result = ApiClient.switchWorkspace(this, code, password);
+                    String token = result.getString("token");
+                    checkWorkspaceSwitch();
+                    db.clearCache();
+                    clearPrivateDocuments();
+                    SecureToken.save(this, token);
+                    PermissionsStore.save(this, result);
+                    getSharedPreferences("terrain", MODE_PRIVATE).edit().remove("last_sync").apply();
+                    changed = true;
+                }
+            } catch (Exception failure) {
+                error = failure.getMessage();
+            }
+            boolean success = changed;
+            String detail = error;
+            runOnUiThread(() -> {
+                switchingWorkspace = false;
+                if (success) SyncWorker.schedule(this);
+                if (isFinishing() || isDestroyed()) return;
+                selectedEquipment = null;
+                selectedItem = null;
+                showHome();
+                if (!success) message(detail == null ? "Impossible de changer de dossier." : detail);
+            });
+        });
     }
     private void label(String text){
         TextView t=new TextView(this);t.setText(text);t.setTextSize(15);
@@ -219,7 +326,9 @@ public class MainActivity extends AppCompatActivity {
         GridLayout actions=grid();
         tile(actions,"▣","Scanner","QR machine ou code-barres",this::scan,true);
         tile(actions,"⚙","Machines","Parc et maintenance",()->catalog(true),false);
-        tile(actions,"▤","Articles","Catalogue et magasin",()->catalog(false),false);
+        if (PermissionsStore.can(this, "inventory_view")) {
+            tile(actions,"▤","Articles","Catalogue et magasin",()->catalog(false),false);
+        }
         if(PermissionsStore.can(this,"inventory_manage"))
             tile(actions,"＋","Nouvel article","Creer une reference",()->articleEditor(null),false);
         sectionTitle("Suivi et connexion");
@@ -291,9 +400,11 @@ public class MainActivity extends AppCompatActivity {
         EditText password=field(form,"Mot de passe",true);
         new AlertDialog.Builder(this).setTitle("Connexion Courtois Terrain").setView(form)
                 .setPositiveButton("Connexion",(d,w)->background(()->{
-                    JSONObject result=ApiClient.login(this,username.getText().toString().trim(),password.getText().toString());
-                    SecureToken.save(this,result.getString("token"));
-                    PermissionsStore.save(this,result);
+                    synchronized (SyncWorker.SESSION_LOCK) {
+                        JSONObject result=ApiClient.login(this,username.getText().toString().trim(),password.getText().toString());
+                        SecureToken.save(this,result.getString("token"));
+                        PermissionsStore.save(this,result);
+                    }
                 },()->{SyncWorker.schedule(this);showHome();}))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -302,9 +413,11 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this).setTitle("Deconnexion")
                 .setMessage("Effacer les fiches locales et revoquer l'acces de ce telephone ?")
                 .setPositiveButton("Deconnecter",(d,w)->background(()->{
-                    try{ApiClient.logout(this);}catch(Exception ignored){}
-                    SecureToken.clear(this);PermissionsStore.clear(this);db.clearCache();
-                    clearPrivateDocuments();
+                    synchronized (SyncWorker.SESSION_LOCK) {
+                        try{ApiClient.logout(this);}catch(Exception ignored){}
+                        SecureToken.clear(this);PermissionsStore.clear(this);db.clearCache();
+                        clearPrivateDocuments();
+                    }
                 },this::showHome))
                 .setNegativeButton("Annuler",null).show();
     }
@@ -465,8 +578,10 @@ public class MainActivity extends AppCompatActivity {
         tile(action,"⚠","Declarer une panne","Demande d'intervention",()->request(eq),false);
         if(meters!=null && meters.length()>0)
             tile(action,"◴","Compteur","Heures ou kilometres",()->meter(eq,meters),false);
-        tile(action,"✓","Réaliser une VGP","Grille et brouillon hors connexion",()->startVgp(eq),false);
-        tile(action,"▤","CT / Autres contrôles","Saisir un contrôle ou joindre son rapport",()->control(eq),false);
+        if (PermissionsStore.can(this, "assets_manage")) {
+            tile(action,"✓","Réaliser une VGP","Grille et brouillon hors connexion",()->startVgp(eq),false);
+            tile(action,"▤","CT / Autres contrôles","Saisir un contrôle ou joindre son rapport",()->control(eq),false);
+        }
         tile(action,"▤","Documents","Notices et rapports de controle",()->equipmentDocuments(eq),false);
         sectionTitle("Historique des maintenances");
         for(JSONObject pending:db.pendingMaintenance(eq.optInt("id"))){

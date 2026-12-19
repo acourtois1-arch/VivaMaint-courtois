@@ -1,3 +1,5 @@
+from apps.accounts.spaces import available_spaces, can_manage_spaces
+
 from .navigation import NAVIGATION, SETTINGS_NAVIGATION, build_menu
 
 
@@ -13,8 +15,14 @@ def easymaint(request):
     active = getattr(request, "nav_active", None)
     if active is None and resolver is not None:
         active = resolver.url_name and _guess_active(resolver.namespace, resolver.url_name)
+    owner = getattr(request, "account_user", user)
+    manages_spaces = can_manage_spaces(owner)
     return {
         **branding,
+        "manages_spaces": manages_spaces,
+        "home_space": owner.tenant if manages_spaces else None,
+        "managed_spaces": available_spaces(owner).filter(tenant__is_active=True, operator__is_active=True) if manages_spaces else (),
+
         "tenant": getattr(request, "tenant", None),
         "main_menu": build_menu(user, NAVIGATION, active),
         "settings_menu": build_menu(user, SETTINGS_NAVIGATION, active),
@@ -37,7 +45,7 @@ def _guess_active(namespace, url_name):
     if namespace == "workorders":
         if url_name in ("correction_list", "correction_apply"):
             return "corrections"
-        if url_name == "quick_maintenance":
+        if url_name in ("quick_maintenance", "quick_maintenance_create"):
             return "quick_maintenance"
         if url_name.startswith("request"):
             return "requests"

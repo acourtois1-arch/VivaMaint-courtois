@@ -22,6 +22,7 @@ from django.views.generic import (
     UpdateView,
 )
 
+from apps.accounts.capabilities import can_record_maintenance
 from apps.accounts.permissions import CapabilityRequiredMixin, require_capability
 from apps.core.mixins import AuditedFormMixin
 from apps.core.models import Attachment, AuditLog
@@ -30,6 +31,7 @@ from apps.workforce.models import Technician, technician_for
 
 from . import selectors, services
 from apps.assets.models import EquipmentMaintenance, MeterReading
+from apps.assets.services import record_maintenance
 from apps.assets.corrections import cancel_maintenance, cancel_reading, require_correction_admin
 from django.core.paginator import Paginator
 from .forms import (
@@ -38,6 +40,7 @@ from .forms import (
     FailureCodeForm,
     PartForm,
     PlanningForm,
+    QuickMaintenanceForm,
     ReportForm,
     TimeEntryForm,
     WorkOrderCreateForm,
@@ -194,7 +197,34 @@ class QuickMaintenanceListView(CapabilityRequiredMixin, ListView):
         context["can_correct"] = bool(
             self.request.user.role_id and self.request.user.role.code == "admin")
         context["query"] = self.request.GET.get("q", "").strip()
+        context["can_record"] = can_record_maintenance(self.request.user)
         return context
+
+
+class QuickMaintenanceCreateView(CapabilityRequiredMixin, FormView):
+    form_class = QuickMaintenanceForm
+    template_name = "workorders/quick_maintenance_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not can_record_maintenance(request.user):
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_initial(self):
+        initial = {"performed_on": timezone.localdate()}
+        equipment = self.request.GET.get("equipement", "")
+        if equipment.isascii() and equipment.isdecimal() and len(equipment) <= 18:
+            initial["equipment"] = int(equipment)
+        return initial
+
+    def form_valid(self, form):
+        try:
+            record_maintenance(user=self.request.user, **form.cleaned_data)
+        except ValidationError as error:
+            form.add_error(None, " ".join(error.messages))
+            return self.form_invalid(form)
+        messages.success(self.request, _("Entretien enregistré."))
+        return redirect("workorders:quick_maintenance")
 
 
 @login_required
