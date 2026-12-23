@@ -5,11 +5,8 @@
 L’APK de distribution garde l’identifiant `fr.courtois.terrain.beta`. Chaque mise à jour doit être
 signée avec la même clé et un numéro de version croissant pour conserver les réglages, le catalogue et les saisies.
 
-Sous Windows, avec un JDK compatible (Java 17 recommandé), créez la clé une seule fois
-avec `SIGNER_APK.cmd --creer-cle`. Elle est protégée par votre mot de passe et conservée dans
-`%LOCALAPPDATA%\CourtoisTerrain\signature`. Gardez une copie protégée de ce fichier.
-Pour signer un APK fourni par GitHub Actions, exécutez `SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk`. Si les Build-Tools sont absents, le kit récupère et vérifie apksigner depuis Google au premier lancement de la signature.
-Pour compiler et signer depuis le code source, lancez `COMPILER_APK.cmd`. Utilisez cette même clé pour chaque mise à jour.
+Les scripts Windows de compilation et de signature sont décrits ci-dessous. L’ancienne commande
+`SIGNER_APK.cmd --creer-cle` reste disponible et utilise toujours le même magasin de clés.
 
 Les anciens APK debug ont été signés avec des certificats distincts. Pour passer à l’APK de distribution,
 synchronisez les saisies en attente, vérifiez leur arrivée sur le serveur et assurez-vous de pouvoir
@@ -72,24 +69,36 @@ Application Android privee de terrain pour VivaMaint Courtois. Le code Android e
 - Aucune mise en production avant revue de securite, essais de concurrence sur les stocks et verification des migrations et du parcours photo Android.
 - Les trames VGP sont des aides de saisie par categorie inspirees de rapports fournis; la competence du verificateur, les essais et l'exhaustivite reglementaire sont a valider.
 
-## Compilation sous Windows (double-clic)
+## Compiler et signer sous Windows
 
-Depuis le dossier `android`, double-cliquer sur **`COMPILER_APK.cmd`**.
+Depuis le dossier `android`, lancez les commandes suivantes. Les fichiers compilés sont copiés dans `android/APK/`.
 
-Prerequis :
-- **JDK 17** recommandé. Le script sélectionne un JDK de 17 à 23 depuis `JAVA_HOME`, le `PATH` ou les dossiers d’installation usuels (dont Android Studio). Pour un JDK installé ailleurs, indiquez son dossier avec `COURTOIS_JDK_HOME`.
-- **Android SDK Platform 36**, installe via Android Studio ; definir `ANDROID_HOME` si le SDK n'est pas a l'emplacement Windows standard.
-- **Gradle 8.11.1** accessible depuis `PATH` (`gradle.bat`), ou le wrapper Gradle si vous l'avez ajoute.
+| Commande | Résultat |
+| --- | --- |
+| `COMPILER_APK.cmd` | `Courtois-Terrain-debug.apk`, installable à côté de la version de distribution |
+| `COMPILER_RELEASE.cmd` | `Courtois-Terrain-release-non-signe.apk` |
+| `COMPILER_AAB.cmd` | `Courtois-Terrain-non-signe.aab` |
+| `CREER_CLE.cmd` | Crée ou retrouve la clé de signature des APK Courtois Terrain |
+| `CREER_CLE.cmd --play` | Crée ou retrouve la clé d’importation dédiée à Courtois Terrain sur Google Play |
+| `SIGNER_APK.cmd` | Signe et vérifie l’APK release avec la clé Courtois Terrain |
+| `SIGNER_AAB.cmd` | Signe et vérifie le bundle avec la clé d’importation Google Play |
 
-Le script compile l’APK de production et le signe avec la clé Courtois. Il le place dans `android/APK/Courtois-Terrain-signe.apk`.
+Les deux commandes de signature acceptent aussi un chemin de fichier entre guillemets, y compris pour
+les fichiers non signés téléchargés depuis GitHub Actions. Elles créent un nouveau fichier suffixé
+`-signe` à côté de l’original. Pour compiler et signer l’APK en une commande, utilisez `COMPILER_APK.cmd --signe`.
 
-En ligne de commande, avec Android SDK Platform 36, JDK 17 et Gradle 8.11.1 :
+Prérequis de compilation sous Windows
 
-```bash
-gradle -p android assembleRelease
-```
+- **JDK 17** recommandé. La détection utilise `JAVA_HOME`, le `PATH` et les emplacements habituels, dont Android Studio. Indiquez `COURTOIS_JDK_HOME` si nécessaire.
+- **Android SDK Platform 36**. Indiquez `ANDROID_HOME` si le SDK est installé ailleurs que dans le dossier Windows standard.
+- **Gradle 8.11.1** accessible depuis le `PATH`, ou un wrapper Gradle.
 
-Le fichier à signer est `android/app/build/outputs/apk/release/app-release-unsigned.apk`.
+La signature d’un AAB déjà compilé nécessite uniquement un JDK complet et la clé. Pour l’APK, le script réutilise
+les Android Build-Tools installés ou récupère et vérifie `apksigner` depuis Google.
+
+Les clés sont conservées dans `%LOCALAPPDATA%\CourtoisTerrain\signature`. La clé APK existante reste
+`courtois-terrain.p12`. La clé d’importation Play est `courtois-terrain-upload.p12`.
+Conservez une sauvegarde protégée de chaque clé. Le mot de passe est demandé par le JDK lors de la signature.
 
 ## Deploiement serveur (staging uniquement)
 
@@ -123,7 +132,12 @@ Le stock cote mobile est une photographie de la derniere synchronisation. Les so
 
 ## Google Play
 
-Le bundle `app-release.aab` généré par GitHub Actions cible Android 16 (API 36). Pour le soumettre, signez-le avec la clé d’importation déclarée dans Play Console, par exemple via Android Studio.
+Le bundle cible Android 16 (API 36). Pour un premier dépôt avec une clé d’importation dédiée,
+exécutez `CREER_CLE.cmd --play`, `COMPILER_AAB.cmd`, puis `SIGNER_AAB.cmd`. Importez
+`APK\Courtois-Terrain-signe.aab` dans Play Console. Pour une application déjà enregistrée, reprenez
+la clé d’importation déclarée dans Play Console. Si c’est la clé APK Courtois Terrain, utilisez
+`SIGNER_AAB.cmd "APK\Courtois-Terrain-non-signe.aab" --cle-application`. Pour une mise à jour,
+augmentez le `versionCode` dans `android/app/build.gradle` au-delà du dernier code publié.
 
 Le paquet de production utilise `fr.courtois.terrain.beta`. Si vous souhaitez que Google Play mette à jour les installations privées déjà signées avec votre clé Courtois, choisissez cette même clé comme clé de **signature de l’application** lors de la configuration de Play App Signing. La clé d’importation sert au dépôt du bundle. [Guide Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
 

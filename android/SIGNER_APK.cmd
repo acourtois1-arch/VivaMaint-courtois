@@ -5,14 +5,17 @@ set "COURTOIS_KEY=%COURTOIS_KEY_DIR%\courtois-terrain.p12"
 
 if /I "%~1"=="--configurer-java" goto :configureJava
 if /I "%~1"=="--creer-cle" goto :createKey
+if /I "%~1"=="--creer-cle-play" goto :createPlayKey
 
-if "%~1"=="" (
-  echo Utilisation : SIGNER_APK.cmd --creer-cle
-  echo               SIGNER_APK.cmd chemin\vers\app-release-unsigned.apk
+set "APK_SOURCE=%~f1"
+if "%~1"=="" set "APK_SOURCE=%~dp0APK\Courtois-Terrain-release-non-signe.apk"
+if not exist "%APK_SOURCE%" (
+  echo APK source introuvable : "%APK_SOURCE%"
+  echo Utilisation : SIGNER_APK.cmd [chemin\vers\app-release-unsigned.apk]
   exit /b 1
 )
-if not exist "%~f1" (
-  echo APK source introuvable : "%~f1"
+if /I not "%APK_SOURCE:~-4%"==".apk" (
+  echo [ERREUR] Le fichier source doit etre un APK.
   exit /b 1
 )
 if not exist "%COURTOIS_KEY%" (
@@ -27,22 +30,40 @@ if errorlevel 1 exit /b 1
 call :findApkSigner
 if errorlevel 1 exit /b 1
 
-set "APK_STEM=%~n1"
+for %%F in ("%APK_SOURCE%") do set "APK_STEM=%%~nF"
+for %%F in ("%APK_SOURCE%") do set "APK_DIR=%%~dpF"
 if /I "%APK_STEM:~-10%"=="-non-signe" set "APK_STEM=%APK_STEM:~0,-10%"
-set "SIGNED_APK=%~dp1%APK_STEM%-signe.apk"
-"%JAVA_HOME%\bin\java.exe" -jar "%COURTOIS_APKSIGNER%" sign --ks "%COURTOIS_KEY%" --ks-key-alias courtois-terrain --out "%SIGNED_APK%" "%~f1"
-if errorlevel 1 exit /b 1
-"%JAVA_HOME%\bin\java.exe" -jar "%COURTOIS_APKSIGNER%" verify --verbose "%SIGNED_APK%"
-if errorlevel 1 exit /b 1
+set "SIGNED_APK=%APK_DIR%%APK_STEM%-signe.apk"
+set "TEMP_APK=%SIGNED_APK%.%RANDOM%-%RANDOM%.tmp"
+"%JAVA_HOME%\bin\java.exe" -jar "%COURTOIS_APKSIGNER%" sign --v4-signing-enabled false --ks "%COURTOIS_KEY%" --ks-key-alias courtois-terrain --out "%TEMP_APK%" "%APK_SOURCE%"
+if errorlevel 1 goto :signFailure
+"%JAVA_HOME%\bin\java.exe" -jar "%COURTOIS_APKSIGNER%" verify --verbose "%TEMP_APK%"
+if errorlevel 1 goto :signFailure
+move /Y "%TEMP_APK%" "%SIGNED_APK%" >nul
+if errorlevel 1 goto :signFailure
 echo APK a installer : "%SIGNED_APK%"
 exit /b 0
+
+:signFailure
+if exist "%TEMP_APK%" del "%TEMP_APK%"
+exit /b 1
 
 :configureJava
 call :selectJdk
 if errorlevel 1 exit /b 1
 endlocal & set "JAVA_HOME=%COURTOIS_SELECTED_JDK%" & exit /b 0
 
+:createPlayKey
+set "COURTOIS_KEY=%COURTOIS_KEY_DIR%\courtois-terrain-upload.p12"
+set "COURTOIS_KEY_ALIAS=courtois-terrain-upload"
+set "COURTOIS_KEY_NAME=Courtois Terrain Play Upload"
+goto :generateKey
+
 :createKey
+set "COURTOIS_KEY_ALIAS=courtois-terrain"
+set "COURTOIS_KEY_NAME=Courtois Terrain"
+
+:generateKey
 if exist "%COURTOIS_KEY%" (
   echo Cle Courtois deja presente : "%COURTOIS_KEY%"
   exit /b 0
@@ -52,7 +73,7 @@ if errorlevel 1 exit /b 1
 if not exist "%COURTOIS_KEY_DIR%" mkdir "%COURTOIS_KEY_DIR%"
 if not exist "%COURTOIS_KEY_DIR%" exit /b 1
 echo Choisissez le mot de passe de la cle de signature et conservez-le.
-"%JAVA_HOME%\bin\keytool.exe" -genkeypair -storetype PKCS12 -keystore "%COURTOIS_KEY%" -alias courtois-terrain -keyalg RSA -keysize 3072 -validity 12500 -dname "CN=Courtois Terrain, O=Entreprise Courtois, C=FR"
+"%JAVA_HOME%\bin\keytool.exe" -genkeypair -storetype PKCS12 -keystore "%COURTOIS_KEY%" -alias "%COURTOIS_KEY_ALIAS%" -keyalg RSA -keysize 3072 -validity 12500 -dname "CN=%COURTOIS_KEY_NAME%, O=Entreprise Courtois, C=FR"
 if errorlevel 1 exit /b 1
 echo Sauvegardez cette cle et son mot de passe separement : "%COURTOIS_KEY%"
 exit /b 0

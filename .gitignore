@@ -7,3 +7,12 @@ staticfiles/
 static/vendor/
 sauvegardes/
 .pytest_cache/
+
+# Android build outputs and private signing stores
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+/android/APK/
+*.jks
+*.keystore
+*.p12

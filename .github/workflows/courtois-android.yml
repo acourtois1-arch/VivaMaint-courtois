@@ -3,8 +3,13 @@ name: Courtois Terrain APK
 on:
   push:
     branches:
+      - main
       - release/**
+    paths:
+      - 'android/**'
+      - '.github/workflows/courtois-android.yml'
   pull_request:
+  workflow_dispatch:
 
 jobs:
   assemble:
@@ -30,7 +35,7 @@ jobs:
         with:
           gradle-version: "8.11.1"
       - name: Test and assemble Android packages
-        run: gradle -p android --no-daemon testDebugUnitTest assembleRelease bundleRelease
+        run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
       - name: Read APK version
         id: version
         run: sed -n "s/.*versionName '\([^']*\)'.*/name=\1/p" android/app/build.gradle >> "$GITHUB_OUTPUT"
@@ -40,11 +45,18 @@ jobs:
           name: Courtois-Terrain-v${{ steps.version.outputs.name }}-a-signer
           path: |
             android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/CREER_CLE.cmd
             android/SIGNER_APK.cmd
+            android/SIGNER_AAB.cmd
             android/InstallerApkSigner.java
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-
+      - name: Save debug APK for Windows compiler test
+        uses: actions/upload-artifact@v4
+        with:
+          name: courtois-debug-ci
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 
   windows-compiler:
     needs: assemble
@@ -60,6 +72,10 @@ jobs:
           pattern: Courtois-Terrain-v*-a-signer
           path: windows-apk-ci
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: courtois-debug-ci
+          path: windows-apk-ci
       - name: Save JDK 17 location
         shell: pwsh
         run: |
@@ -79,22 +95,49 @@ jobs:
           $platformDir = Join-Path $env:ANDROID_HOME 'platforms\android-36'
           New-Item -ItemType Directory -Force -Path $platformDir | Out-Null
           New-Item -ItemType File -Path (Join-Path $platformDir 'android.jar') | Out-Null
-          Set-Content -Path gradlew.bat -Value @('@echo off', 'echo COURTOIS_GRADLE_REACHED', 'exit /b 1')
-          $output = cmd.exe /d /c 'call COMPILER_APK.cmd < NUL' | Out-String
-          Write-Host $output
-          if ($output -notmatch '\[OK\] Java 17' -or $output -notmatch 'COURTOIS_GRADLE_REACHED') {
-            throw 'The Windows compiler did not recognize the JDK or reach Gradle.'
+          $env:COURTOIS_NO_PAUSE = '1'
+          # Gradle a produit les fichiers dans le job Linux. Le lanceur Windows doit
+          # sélectionner la bonne tâche et copier chacun des vrais artefacts.
+          $builds = @(
+            @{ Script = 'COMPILER_APK.cmd'; Task = 'assembleDebug'; Source = 'app-debug.apk'; Dir = 'apk/debug'; Output = 'Courtois-Terrain-debug.apk' },
+            @{ Script = 'COMPILER_RELEASE.cmd'; Task = 'assembleRelease'; Source = 'app-release-unsigned.apk'; Dir = 'apk/release'; Output = 'Courtois-Terrain-release-non-signe.apk' },
+            @{ Script = 'COMPILER_AAB.cmd'; Task = 'bundleRelease'; Source = 'app-release.aab'; Dir = 'bundle/release'; Output = 'Courtois-Terrain-non-signe.aab' }
+          )
+          foreach ($build in $builds) {
+            $source = Get-ChildItem ../windows-apk-ci -Recurse -Filter $build.Source | Select-Object -First 1
+            if ($null -eq $source) { throw "Missing artifact $($build.Source)" }
+            $outputDir = New-Item -ItemType Directory -Force -Path "app/build/outputs/$($build.Dir)"
+            Copy-Item $source.FullName $outputDir.FullName
+          }
+          Set-Content -Path gradlew.bat -Value @('@echo off', 'echo COURTOIS_GRADLE_TASK=%~3', 'exit /b 0')
+          foreach ($build in $builds) {
+            $output = cmd.exe /d /c "call $($build.Script)" | Out-String
+            Write-Host $output
+            if ($LASTEXITCODE -ne 0 -or $output -notmatch '\[OK\] Java 17' -or
+                $output -notmatch "COURTOIS_GRADLE_TASK=$($build.Task)" -or
+                -not (Test-Path "APK/$($build.Output)")) {
+              throw "The Windows compiler did not produce $($build.Output)"
+            }
           }
           $env:COURTOIS_TEST_KEY_PASSWORD = [guid]::NewGuid().ToString()
           Set-Content -Path courtois-ci-password.txt -Value @($env:COURTOIS_TEST_KEY_PASSWORD, $env:COURTOIS_TEST_KEY_PASSWORD)
           try {
-            cmd.exe /d /c 'call SIGNER_APK.cmd --creer-cle < courtois-ci-password.txt'
+            cmd.exe /d /c 'call CREER_CLE.cmd < courtois-ci-password.txt'
             if ($LASTEXITCODE -ne 0) { throw 'Key creation did not work.' }
             $keystore = Join-Path $env:LOCALAPPDATA 'CourtoisTerrain\signature\courtois-terrain.p12'
             & "$javaPath\bin\keytool.exe" -list -keystore $keystore -alias courtois-terrain -storepass:env COURTOIS_TEST_KEY_PASSWORD
             if ($LASTEXITCODE -ne 0) { throw 'The generated keystore could not be opened.' }
             cmd.exe /d /c 'call SIGNER_APK.cmd --creer-cle < NUL'
             if ($LASTEXITCODE -ne 0) { throw 'The existing key was not reused.' }
+            cmd.exe /d /c 'call CREER_CLE.cmd --play < courtois-ci-password.txt'
+            if ($LASTEXITCODE -ne 0) { throw 'Play upload key creation did not work.' }
+            $uploadStore = Join-Path $env:LOCALAPPDATA 'CourtoisTerrain\signature\courtois-terrain-upload.p12'
+            & "$javaPath\bin\keytool.exe" -list -keystore $uploadStore -alias courtois-terrain-upload -storepass:env COURTOIS_TEST_KEY_PASSWORD
+            if ($LASTEXITCODE -ne 0) { throw 'The generated upload keystore could not be opened.' }
+            cmd.exe /d /c 'call SIGNER_AAB.cmd < courtois-ci-password.txt'
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path 'APK/Courtois-Terrain-signe.aab')) {
+              throw 'The Windows signer did not produce and verify the signed AAB.'
+            }
             $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
             & "$javaPath\bin\java.exe" InstallerApkSigner.java (Join-Path $env:LOCALAPPDATA 'CourtoisTerrain\outils\build-tools-35.0.0\apksigner.jar')
             if ($LASTEXITCODE -ne 0) { throw 'The Google apksigner download failed.' }

@@ -8,6 +8,27 @@ echo   COURTOIS TERRAIN - COMPILATION APK ANDROID
 echo ============================================================
 echo.
 
+set "BUILD_TASK=assembleDebug"
+set "BUILD_SOURCE=app\build\outputs\apk\debug\app-debug.apk"
+set "BUILD_OUTPUT=Courtois-Terrain-debug.apk"
+if /I "%~1"=="--aab" (
+  set "BUILD_TASK=bundleRelease"
+  set "BUILD_SOURCE=app\build\outputs\bundle\release\app-release.aab"
+  set "BUILD_OUTPUT=Courtois-Terrain-non-signe.aab"
+  goto :build
+)
+if /I "%~1"=="--release" goto :release
+if /I "%~1"=="--signe" goto :release
+if "%~1"=="" goto :build
+echo [ERREUR] Option inconnue : "%~1"
+goto :failure
+
+:release
+set "BUILD_TASK=assembleRelease"
+set "BUILD_SOURCE=app\build\outputs\apk\release\app-release-unsigned.apk"
+set "BUILD_OUTPUT=Courtois-Terrain-release-non-signe.apk"
+
+:build
 rem This script lives in the android folder beside settings.gradle.
 if not exist "settings.gradle" (
   echo [ERREUR] Lancez COMPILER_APK.cmd depuis le dossier android du projet.
@@ -53,41 +74,29 @@ if not defined GRADLE_COMMAND (
 echo [OK] Commande Gradle : %GRADLE_COMMAND%
 
 echo.
-echo [1/2] Compilation de l'APK installable...
-call "%GRADLE_COMMAND%" --no-daemon --stacktrace assembleRelease
-if errorlevel 1 (
-  echo [ERREUR] Echec de la compilation Gradle.
+echo Construction Gradle : %BUILD_TASK%
+call "%GRADLE_COMMAND%" --no-daemon --stacktrace %BUILD_TASK%
+if errorlevel 1 goto :failure
+
+if not exist "%BUILD_SOURCE%" (
+  echo [ERREUR] Fichier attendu introuvable : "%BUILD_SOURCE%"
   goto :failure
 )
-
-set "APK_SOURCE=%CD%\app\build\outputs\apk\release\app-release-unsigned.apk"
-if not exist "%APK_SOURCE%" (
-  echo [ERREUR] Gradle a termine, mais aucun APK trouve :
-  echo          "%APK_SOURCE%"
-  goto :failure
-)
-
-echo [2/2] Signature avec la cle Courtois...
 if not exist "APK" mkdir "APK"
+if not exist "APK" goto :failure
+copy /Y "%BUILD_SOURCE%" "APK\%BUILD_OUTPUT%" >nul
 if errorlevel 1 goto :failure
-copy /Y "%APK_SOURCE%" "APK\Courtois-Terrain.apk" >nul
-if errorlevel 1 goto :failure
-call SIGNER_APK.cmd "APK\Courtois-Terrain.apk"
-if errorlevel 1 goto :failure
-del "APK\Courtois-Terrain.apk"
 
-echo.
-echo ============================================================
-echo   COMPILATION REUSSIE
-echo ============================================================
-echo APK : "%CD%\APK\Courtois-Terrain-signe.apk"
-echo.
-pause
+echo [OK] Fichier : "%CD%\APK\%BUILD_OUTPUT%"
+if /I "%~1"=="--signe" (
+  call "%~dp0SIGNER_APK.cmd" "APK\%BUILD_OUTPUT%"
+  if errorlevel 1 goto :failure
+)
+if not defined COURTOIS_NO_PAUSE pause
 exit /b 0
 
 :failure
 echo.
 echo Consultez le message d'erreur ci-dessus.
-echo.
-pause
+if not defined COURTOIS_NO_PAUSE pause
 exit /b 1
