@@ -91,7 +91,7 @@ Prérequis de compilation sous Windows
 
 - **JDK 17** recommandé. La détection utilise `JAVA_HOME`, le `PATH` et les emplacements habituels, dont Android Studio. Indiquez `COURTOIS_JDK_HOME` si nécessaire.
 - **Android SDK Platform 36**. Indiquez `ANDROID_HOME` si le SDK est installé ailleurs que dans le dossier Windows standard.
-- **Gradle 8.11.1** accessible depuis le `PATH`, ou un wrapper Gradle.
+- **Accès Internet au premier lancement**. Le lanceur inclus (`gradlew.bat`) télécharge Gradle 8.11.1 et vérifie son empreinte. Il réutilise ensuite la distribution mise en cache.
 
 La signature d’un AAB déjà compilé nécessite uniquement un JDK complet et la clé. Pour l’APK, le script réutilise
 les Android Build-Tools installés ou récupère et vérifie `apksigner` depuis Google.

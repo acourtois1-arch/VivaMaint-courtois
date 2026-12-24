@@ -32,10 +32,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.11.1"
       - name: Test and assemble Android packages
-        run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
+        run: ./android/gradlew -p android --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
       - name: Read APK version
         id: version
         run: sed -n "s/.*versionName '\([^']*\)'.*/name=\1/p" android/app/build.gradle >> "$GITHUB_OUTPUT"
@@ -96,6 +94,15 @@ jobs:
           New-Item -ItemType Directory -Force -Path $platformDir | Out-Null
           New-Item -ItemType File -Path (Join-Path $platformDir 'android.jar') | Out-Null
           $env:COURTOIS_NO_PAUSE = '1'
+          # Exercise the shipped Windows wrapper before substituting the task probe.
+          $oldJavaHome = $env:JAVA_HOME
+          $env:JAVA_HOME = $javaPath
+          $version = cmd.exe /d /c 'call gradlew.bat --version' | Out-String
+          $env:JAVA_HOME = $oldJavaHome
+          Write-Host $version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch 'Gradle 8\.11\.1') {
+            throw 'The packaged wrapper did not launch Gradle 8.11.1.'
+          }
           # Gradle a produit les fichiers dans le job Linux. Le lanceur Windows doit
           # sélectionner la bonne tâche et copier chacun des vrais artefacts.
           $builds = @(

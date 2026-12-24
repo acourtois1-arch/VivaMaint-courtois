@@ -53,25 +53,12 @@ set "ANDROID_HOME=%SDK_DIR%"
 set "ANDROID_SDK_ROOT=%SDK_DIR%"
 echo [OK] Android SDK : "%SDK_DIR%"
 
-rem Prefer the Gradle wrapper, if present. Otherwise Gradle 8.11.1 must be in PATH.
-set "GRADLE_COMMAND="
-if exist "gradlew.bat" (
-  set "GRADLE_COMMAND=gradlew.bat"
-) else (
-  where gradle.bat >nul 2>&1
-  if not errorlevel 1 set "GRADLE_COMMAND=gradle.bat"
-  if not defined GRADLE_COMMAND (
-    where gradle.exe >nul 2>&1
-    if not errorlevel 1 set "GRADLE_COMMAND=gradle.exe"
-  )
-)
-if not defined GRADLE_COMMAND (
-  echo [ERREUR] Gradle introuvable.
-  echo          Installez Gradle 8.11.1 dans PATH ou ajoutez le Gradle Wrapper
-  echo          ^(gradlew.bat et dossier gradle/wrapper^) dans ce projet.
-  goto :failure
-)
-echo [OK] Commande Gradle : %GRADLE_COMMAND%
+rem Use the pinned wrapper so a local Gradle installation is unnecessary.
+set "GRADLE_COMMAND=%~dp0gradlew.bat"
+if not exist "%GRADLE_COMMAND%" goto :missingWrapper
+if not exist "%~dp0gradle\wrapper\gradle-wrapper.jar" goto :missingWrapper
+if not exist "%~dp0gradle\wrapper\gradle-wrapper.properties" goto :missingWrapper
+echo [OK] Lanceur Gradle : "%GRADLE_COMMAND%"
 
 echo.
 echo Construction Gradle : %BUILD_TASK%
@@ -94,6 +81,11 @@ if /I "%~1"=="--signe" (
 )
 if not defined COURTOIS_NO_PAUSE pause
 exit /b 0
+
+:missingWrapper
+echo [ERREUR] Lanceur Gradle incomplet.
+echo          Telechargez le projet complet sur la branche main,
+echo          avec gradlew.bat et le dossier gradle\wrapper.
 
 :failure
 echo.
