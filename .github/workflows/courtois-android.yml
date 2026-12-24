@@ -136,6 +136,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'The generated keystore could not be opened.' }
             cmd.exe /d /c 'call SIGNER_APK.cmd --creer-cle < NUL'
             if ($LASTEXITCODE -ne 0) { throw 'The existing key was not reused.' }
+            $missingBundle = cmd.exe /d /c 'call SIGNER_AAB.cmd absent.aab < NUL' | Out-String
+            if ($LASTEXITCODE -ne 1 -or $missingBundle -notmatch 'AAB non signe introuvable') {
+              throw "The AAB signer did not report the missing bundle: $missingBundle"
+            }
+            $missingKey = cmd.exe /d /c 'call SIGNER_AAB.cmd < NUL' | Out-String
+            if ($LASTEXITCODE -ne 1 -or $missingKey -notmatch 'CREER_CLE.cmd --play') {
+              throw "The AAB signer did not explain how to obtain the missing upload key: $missingKey"
+            }
             cmd.exe /d /c 'call CREER_CLE.cmd --play < courtois-ci-password.txt'
             if ($LASTEXITCODE -ne 0) { throw 'Play upload key creation did not work.' }
             $uploadStore = Join-Path $env:LOCALAPPDATA 'CourtoisTerrain\signature\courtois-terrain-upload.p12'

@@ -83,6 +83,11 @@ Depuis le dossier `android`, lancez les commandes suivantes. Les fichiers compil
 | `SIGNER_APK.cmd` | Signe et vérifie l’APK release avec la clé Courtois Terrain |
 | `SIGNER_AAB.cmd` | Signe et vérifie le bundle avec la clé d’importation Google Play |
 
+Au double-clic, `SIGNER_AAB.cmd` cherche `APK\Courtois-Terrain-non-signe.aab` et garde la fenêtre
+ouverte pour afficher le résultat. Vous pouvez aussi glisser un AAB non signé sur le script.
+Le mot de passe est demandé quand le bundle et la clé sont tous deux disponibles. Dans un script
+automatisé, définissez `COURTOIS_NO_PAUSE=1` pour ignorer la pause finale.
+
 Les deux commandes de signature acceptent aussi un chemin de fichier entre guillemets, y compris pour
 les fichiers non signés téléchargés depuis GitHub Actions. Elles créent un nouveau fichier suffixé
 `-signe` à côté de l’original. Pour compiler et signer l’APK en une commande, utilisez `COMPILER_APK.cmd --signe`.
