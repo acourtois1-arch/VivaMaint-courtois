@@ -7,7 +7,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'fr.courtois.terrain.beta'
+        applicationId 'fr.courtois.terrain'
         minSdk 26
         targetSdk 36
         versionCode 10
