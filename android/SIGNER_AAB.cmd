@@ -9,7 +9,7 @@ echo.
 if not "%~2"=="" if /I not "%~2"=="--cle-application" goto :usage
 if not "%~3"=="" goto :usage
 set "KEY_DIR=%LOCALAPPDATA%\CourtoisTerrain\signature"
-set "KEY_ALIAS=courtois-terrain-upload"
+set "KEY_ALIAS=courtois-terrain"
 if /I "%~2"=="--cle-application" set "KEY_ALIAS=courtois-terrain"
 set "KEY=%KEY_DIR%\%KEY_ALIAS%.p12"
 
